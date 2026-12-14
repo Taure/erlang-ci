@@ -14,10 +14,10 @@ on:
         required: false
     inputs:
       otp-version:
-        description: 'Erlang/OTP version (e.g. "28.0"). Ignored if version-file is set.'
+        description: 'Erlang/OTP version (e.g. "29.2"). Ignored if version-file is set.'
         type: string
         required: false
-        default: '28'
+        default: '29'
       rebar3-version:
         description: 'Rebar3 version'
         type: string
@@ -34,7 +34,7 @@ on:
         required: false
         default: ''
       otp-matrix:
-        description: 'JSON array of OTP versions for matrix testing (e.g. ''["27","28"]''). Tests run on all, dialyzer on latest only. When empty, tests run on version-file if set, else otp-version.'
+        description: 'JSON array of OTP versions for matrix testing (e.g. ''["28","29"]''). Tests run on all, dialyzer on latest only. When empty, tests run on version-file if set, else otp-version.'
         type: string
         required: false
         default: ''
