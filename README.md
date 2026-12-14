@@ -27,7 +27,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
 ```
 
 This runs **compile → fmt | xref | dialyzer | eunit** in parallel.
@@ -122,7 +122,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
 
   release:
     needs: ci
@@ -194,7 +194,7 @@ A push that produces no version bump creates no tag, so `released` is `"false"` 
 |-------|---------|-------------|
 | `tag` | required | Existing `vX.Y.Z` tag to publish |
 | `environment` | `release` | GitHub environment named by the Hex workload identity |
-| `otp-version` | | OTP version, 27 or later. Empty reads `.tool-versions`, or installs 28 when there is none |
+| `otp-version` | | OTP version, 27 or later. Empty reads `.tool-versions`, or installs 29 when there is none |
 | `rebar3-version` | `3` | Rebar3 version. Ignored when a version file is used |
 | `version-file` | | Version file to read instead of `.tool-versions` |
 | `wait-for-approval` | `false` | Wait for a staged release to be approved instead of failing |
@@ -323,7 +323,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
 ```
 
 ### Library with OTP version matrix
@@ -335,8 +335,8 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
-      otp-matrix: '["27", "28"]'
+      otp-version: '29'
+      otp-matrix: '["28", "29"]'
 ```
 
 ### Web application with PostgreSQL
@@ -348,7 +348,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       postgres: true
       postgres-version: '17'
@@ -362,7 +362,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       kafka: true
 ```
@@ -376,7 +376,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       postgres: true
       kafka: true
@@ -391,7 +391,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-mutate: true
       mutate-min-score: '80'
 ```
@@ -409,8 +409,8 @@ jobs:
       pull-requests: write
     secrets: inherit
     with:
-      otp-version: '28'
-      otp-matrix: '["27", "28"]'
+      otp-version: '29'
+      otp-matrix: '["28", "29"]'
       enable-ct: true
       enable-ex-doc: true
       enable-audit: true
@@ -465,7 +465,7 @@ jobs:
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
       hex-api-key: ${{ secrets.HEX_API_KEY }}
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       enable-audit: true
       enable-coverage: true
@@ -491,6 +491,8 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
 ```
+
+A version file is matched `strict`, so an exact pin such as `erlang 29.0.2` keeps installing that patch. Raise it to `29.2` or later to pick up the security fixes in [OTP 29.2](https://github.com/erlang/otp/releases/tag/OTP-29.2).
 
 You can also point to a specific file explicitly:
 
@@ -522,11 +524,11 @@ steps:
   - uses: actions/checkout@v4
   - uses: Taure/erlang-ci@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
   - run: rebar3 compile
   - uses: Taure/erlang-ci/dialyzer@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
   - uses: Taure/erlang-ci/elp@v2.0.0
     with:
       mode: both
@@ -539,7 +541,7 @@ steps:
   - uses: actions/checkout@v4
   - uses: Taure/erlang-ci@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
   - run: rebar3 compile
   - uses: Taure/erlang-ci/audit@v2.0.0
     id: audit
@@ -562,7 +564,7 @@ steps:
   - uses: actions/checkout@v4
   - uses: Taure/erlang-ci@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
   - run: rebar3 compile
   - run: rebar3 eunit
 ```
@@ -591,7 +593,7 @@ jobs:
   ci:                              # 1. runs first (no needs)
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
 
   black-box:                       # 2. runs after ci passes
     needs: ci
@@ -600,7 +602,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Taure/erlang-ci@v2.0.0
         with:
-          otp-version: '28'
+          otp-version: '29'
       - run: rebar3 release
       - run: ./scripts/black_box_tests.sh
 
@@ -625,7 +627,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
 
   security:                        # runs in parallel with ci
     runs-on: ubuntu-latest
@@ -662,7 +664,7 @@ jobs:
       contents: write
       pull-requests: write
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       enable-audit: true
       postgres: true
@@ -674,7 +676,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Taure/erlang-ci@v2.0.0
         with:
-          otp-version: '28'
+          otp-version: '29'
       - run: rebar3 release
       - run: ./scripts/black_box_tests.sh
 
@@ -708,7 +710,7 @@ on:
     inputs:
       otp-version:
         type: string
-        default: '28'
+        default: '29'
       enable-ct:
         type: boolean
         default: false
@@ -755,7 +757,7 @@ jobs:
     uses: company/.github/workflows/erlang-ci.yml@v1
     secrets: inherit
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       postgres: true
       pre-test-command: |
@@ -774,7 +776,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Taure/erlang-ci@v2.0.0
         with:
-          otp-version: '28'
+          otp-version: '29'
       - run: rebar3 compile
       - run: rebar3 fmt --check
       - run: rebar3 xref
@@ -800,11 +802,11 @@ jobs:
 
 | Input | Default | Description |
 |-------|---------|-------------|
-| `otp-version` | `28` | Erlang/OTP version |
+| `otp-version` | `29` | Erlang/OTP version. A major such as `29` installs its latest patch release; pin `29.2` or later to get the OTP 29.2 security fixes |
 | `rebar3-version` | `3` | Rebar3 version |
 | `version-file` | — | Read versions from `.tool-versions` or `mise.toml` |
 | `version-type` | — | Version match type (`strict` or `loose`). Defaults to `strict` when `version-file` is set |
-| `otp-matrix` | — | JSON array of OTP versions for matrix testing (e.g. `'["27","28"]'`). When empty, eunit and ct run on the `version-file` OTP if set, else `otp-version` |
+| `otp-matrix` | — | JSON array of OTP versions for matrix testing (e.g. `'["28","29"]'`). When empty, eunit and ct run on the `version-file` OTP if set, else `otp-version` |
 
 ### Steps
 
@@ -843,7 +845,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       postgres: true
       pre-test-command: |
@@ -858,7 +860,7 @@ jobs:
   ci:
     uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       enable-ct: true
       extra-services-compose: docker-compose.test.yml
 ```
@@ -913,7 +915,7 @@ jobs:
     secrets:
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
     with:
-      otp-version: '28'
+      otp-version: '29'
 ```
 
 The composite action accepts `ssh-key` as an input:
@@ -923,7 +925,7 @@ steps:
   - uses: actions/checkout@v4
   - uses: Taure/erlang-ci@v2.0.0
     with:
-      otp-version: '28'
+      otp-version: '29'
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
   - run: rebar3 compile
 ```
@@ -937,7 +939,7 @@ jobs:
     secrets:
       hex-api-key: ${{ secrets.HEX_API_KEY }}
     with:
-      otp-version: '28'
+      otp-version: '29'
 ```
 
 Both secrets can be combined:
@@ -950,7 +952,7 @@ jobs:
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
       hex-api-key: ${{ secrets.HEX_API_KEY }}
     with:
-      otp-version: '28'
+      otp-version: '29'
 ```
 
 ## PR summary comment
@@ -1064,7 +1066,7 @@ Instead of copying 50-120 lines of boilerplate YAML into every Erlang project:
 # after:
 uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.0.0
 with:
-  otp-version: '28'
+  otp-version: '29'
 ```
 
 ## Security

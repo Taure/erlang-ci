@@ -19,7 +19,7 @@ on:
         required: false
         default: 'release'
       otp-version:
-        description: 'Erlang/OTP version, 27 or later. Ignored if a version file is used. Defaults to 28 when there is no .tool-versions.'
+        description: 'Erlang/OTP version, 27 or later. Ignored if a version file is used. Defaults to 29 when there is no .tool-versions.'
         type: string
         required: false
         default: ''
@@ -120,7 +120,7 @@ jobs:
             {
               echo "file="
               echo "type=loose"
-              echo "otp=${OTP_VERSION:-28}"
+              echo "otp=${OTP_VERSION:-29}"
               echo "rebar3=${REBAR3_VERSION:-3}"
             } >> "$GITHUB_OUTPUT"
           fi
