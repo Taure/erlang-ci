@@ -204,7 +204,7 @@ A push that produces no version bump creates no tag, so `released` is `"false"` 
 - The package already exists on hex.pm. See [First release](#first-release).
 - `rebar3_hex` 7.5 or later in `project_plugins`, for example `{rebar3_hex, "~> 7.5"}`, and a doc provider (`{hex, [{doc, ex_doc}]}`).
 - OTP 27 or later and rebar3 3.27.1 or later in the publish job. A `.tool-versions` that pins an older rebar3 has to be raised.
-- One application in `src/` with `{vsn, "git"}`. Umbrella projects are not supported.
+- One application in `src/` with `{vsn, "git"}`, which is the one published. Other apps beside it under `apps/` or `lib/` are fine; an umbrella with no root app is not supported.
 - The publish job runs in the workflow run that a `push` to the default branch started.
 
 ### One-time setup per package
