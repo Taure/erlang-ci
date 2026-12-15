@@ -157,6 +157,13 @@ jobs:
           [ "${#APP_SRC[@]}" -eq 1 ] ||
             fail "Expected exactly one src/*.app.src. Umbrella projects are not supported."
           APP=$(basename "${APP_SRC[0]}" .app.src)
+          # With other apps beside the root one, rebar3_hex asks which to
+          # publish, and there is no terminal here to answer it. In a project of
+          # one app it rejects --app instead, so pass it only when needed.
+          OTHER_APPS=(apps/*/src/*.app.src lib/*/src/*.app.src)
+          if [ "${#OTHER_APPS[@]}" -gt 0 ]; then
+            echo "app-arg=$APP" >> "$GITHUB_OUTPUT"
+          fi
 
           rebar3 compile
 
@@ -203,9 +210,13 @@ jobs:
           PKG: ${{ steps.preflight.outputs.package }}
           VSN: ${{ steps.preflight.outputs.version }}
           PUBLISHED: ${{ steps.preflight.outputs.published }}
+          APP: ${{ steps.preflight.outputs.app-arg }}
           WAIT: ${{ inputs.wait-for-approval }}
         run: |
           ARGS=(--yes)
+          if [ -n "$APP" ]; then
+            ARGS+=(--app "$APP")
+          fi
           if [ "$WAIT" = "true" ]; then
             ARGS+=(--wait)
           fi

@@ -9,8 +9,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 python3 - "$ROOT/.github/workflows" <<'PY'
 import re
+import os
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -145,8 +147,54 @@ check(
     preflight["run"].index("rebar3 compile") < preflight["run"].index("REBAR3=$("),
 )
 check("preflight refuses rebar3_hex before 7.5.0", "printf '%s\\n' 7.5.0 \"$HEX_VSN\"" in preflight["run"])
+
+
+def app_arg(files):
+    # Runs the preflight's multi-app detection in a project holding `files`.
+    lines = preflight["run"].splitlines()
+    start = next(i for i, line in enumerate(lines) if line.strip().startswith("OTHER_APPS=("))
+    end = next(i for i in range(start, len(lines)) if lines[i].strip() == "fi")
+    with tempfile.TemporaryDirectory() as project:
+        for name in files:
+            path = os.path.join(project, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").close()
+        output = os.path.join(project, "github-output")
+        script = "\n".join(["set -eo pipefail", "shopt -s nullglob", "APP=asobi"] + lines[start : end + 1])
+        env = dict(os.environ, GITHUB_OUTPUT=output)
+        subprocess.run(["bash", "-c", script], cwd=project, env=env, check=True)
+        return open(output).read() if os.path.exists(output) else ""
+
+
+check("a single app sets no --app", app_arg(["src/asobi.app.src"]) == "")
+check(
+    "a root app beside apps/ sets --app",
+    app_arg(["src/asobi.app.src", "apps/asobi_dgram_gw/src/asobi_dgram_gw.app.src"]) == "app-arg=asobi\n",
+)
+check(
+    "a root app beside lib/ sets --app",
+    app_arg(["src/asobi.app.src", "lib/other/src/other.app.src"]) == "app-arg=asobi\n",
+)
+check("detection runs after nullglob", preflight["run"].index("shopt -s nullglob") < preflight["run"].index("OTHER_APPS=("))
 publish_step = next(s for s in steps(publish) if s.get("name") == "Publish")
 check("publishes with rebar3 hex publish", "rebar3 hex publish" in publish_step["run"])
+
+
+def publish_args(app, published="false", wait="false"):
+    # Runs the Publish step against a stubbed rebar3 that prints its arguments.
+    with tempfile.TemporaryDirectory() as temp:
+        script = "\n".join(["set -eo pipefail", 'rebar3() { echo "ARGS: $*"; }', publish_step["run"]])
+        env = dict(os.environ, PKG="asobi", VSN="1.0.0", PUBLISHED=published, APP=app, WAIT=wait, RUNNER_TEMP=temp)
+        result = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, check=True)
+        return next(line for line in result.stdout.splitlines() if line.startswith("ARGS: "))
+
+
+check("one app publishes without --app", publish_args("") == "ARGS: hex publish --yes")
+check("several apps publish with --app", publish_args("asobi") == "ARGS: hex publish --yes --app asobi")
+check(
+    "a docs-only re-run keeps --app",
+    publish_args("asobi", published="true", wait="true") == "ARGS: hex publish docs --yes --app asobi --wait",
+)
 check("verifies the registry last", names[-1] == "Verify the release is on Hex")
 
 print()
