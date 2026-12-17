@@ -380,14 +380,6 @@ jobs:
           # falsy in a GitHub expression, so the unquoted form left the clone
           # shallow and `base...HEAD` failed with "no merge base".
           fetch-depth: ${{ inputs.elp-eqwalize-scope == 'diff' && '0' || '1' }}
-      - name: Fetch base ref
-        # See the suppression-guard job: checkout does not create origin/<base>.
-        if: ${{ inputs.elp-eqwalize-scope == 'diff' }}
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git fetch --no-tags origin \
-            "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
       - uses: Taure/erlang-ci@main
         with:
           otp-version: ${{ inputs.otp-version }}
@@ -412,16 +404,10 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
+          # A full-history checkout fetches every branch, so origin/<base>
+          # exists. A separate `git fetch` here has no credentials left and
+          # fails on a private repository.
           fetch-depth: 0
-      - name: Fetch base ref
-        # actions/checkout fetches the history of the PR ref; it does not create
-        # a remote-tracking branch for the base, so `origin/<base>` is an
-        # unknown revision without this.
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git fetch --no-tags origin \
-            "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
       - uses: Taure/erlang-ci/suppressions@main
         with:
           base-ref: origin/${{ github.base_ref }}
