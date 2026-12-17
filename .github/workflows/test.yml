@@ -31,6 +31,8 @@ jobs:
         run: bash scripts/eqwalize-scope.test.sh
       - name: Run hex-publish workflow tests
         run: bash scripts/hex-publish-workflow.test.sh
+      - name: Run ci workflow tests
+        run: bash scripts/ci-workflow.test.sh
 
   lint:
     name: Lint Workflows
