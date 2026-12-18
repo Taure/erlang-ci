@@ -169,6 +169,19 @@ jobs:
         working-directory: test/fixtures
         run: rebar3 ct
 
+      # --- Shards (mirror the eunit and ct jobs with eunit-shards / ct-shards) ---
+      - name: EUnit shards
+        working-directory: test/fixtures
+        run: |
+          rebar3 proctor eunit --shard 1/2
+          rebar3 proctor eunit --shard 2/2
+
+      - name: Common Test shards
+        working-directory: test/fixtures
+        run: |
+          rebar3 proctor ct --shard 1/2
+          rebar3 proctor ct --shard 2/2
+
       # --- Lint (mirrors ci.yml lint job) ---
       - name: Lint
         working-directory: test/fixtures

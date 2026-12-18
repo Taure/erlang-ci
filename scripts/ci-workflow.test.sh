@@ -49,6 +49,36 @@ for name, job in sorted(jobs.items()):
         check("%s checks out full history for origin/<base>" % name, depth == "0" or "'0'" in depth)
 
 check("some job reads origin/<base>", any(reads_base(job) for job in jobs.values()))
+
+
+def step(job, name):
+    return [s for s in job["steps"] if s.get("name") == name][0]
+
+
+# A shard input has to reach three places in its job, or sharded legs run the
+# whole suite each, or overwrite one another's coverdata.
+for name, title, command in [("eunit", "EUnit", "eunit"), ("ct", "Common Test", "ct")]:
+    job = jobs[name]
+    key = "%s-shards" % name
+    check(
+        "%s reads its shard list from prepare-checks" % name,
+        "needs.prepare-checks.outputs.%s" % key in job["strategy"]["matrix"]["shard"]
+        and "prepare-checks" in job["needs"],
+    )
+    run = step(job, title)
+    check(
+        "%s runs proctor with the shard, and plain rebar3 without one" % name,
+        'rebar3 proctor %s --shard "$SHARD"' % command in run["run"]
+        and "rebar3 %s $" % command in run["run"]
+        and "inputs.%s > 1" % key in run["env"]["SHARD"],
+    )
+    check(
+        "%s names its coverdata after the shard" % name,
+        "matrix.shard" in step(job, "Upload coverdata")["with"]["name"],
+    )
+
+script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
+check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY

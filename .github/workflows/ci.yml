@@ -214,6 +214,16 @@ on:
         type: string
         required: false
         default: ''
+      eunit-shards:
+        description: 'Split EUnit across this many parallel jobs with the proctor plugin, which must be in project_plugins. 1 runs plain rebar3 eunit.'
+        type: number
+        required: false
+        default: 1
+      ct-shards:
+        description: 'Split Common Test across this many parallel jobs with the proctor plugin, which must be in project_plugins. 1 runs plain rebar3 ct.'
+        type: number
+        required: false
+        default: 1
       pre-test-command:
         description: 'Shell command to run before tests (e.g., DB migrations, topic creation)'
         type: string
@@ -256,6 +266,8 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.result }}
       has-checks: ${{ steps.matrix.outputs.has-checks }}
+      eunit-shards: ${{ steps.matrix.outputs.eunit-shards }}
+      ct-shards: ${{ steps.matrix.outputs.ct-shards }}
     steps:
       - id: matrix
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
@@ -287,6 +299,17 @@ jobs:
               if (inputs[c.key] && isPush) checks.push(c);
             }
             core.setOutput('has-checks', checks.length > 0 ? 'true' : 'false');
+
+            // A matrix cannot count, so each shard input becomes the list
+            // 1..N that the eunit and ct matrices read.
+            for (const key of ['eunit-shards', 'ct-shards']) {
+              const count = Number(inputs[key]);
+              if (!Number.isInteger(count) || count < 1 || count > 64) {
+                core.setFailed(`${key} must be a whole number from 1 to 64, got ${inputs[key]}`);
+                return checks;
+              }
+              core.setOutput(key, JSON.stringify(Array.from({ length: count }, (_, i) => i + 1)));
+            }
             return checks;
 
   checks:
@@ -441,8 +464,8 @@ jobs:
           ignores: ${{ inputs.audit-ignores }}
 
   eunit:
-    name: EUnit${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}
-    needs: compile
+    name: EUnit${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}${{ inputs.eunit-shards > 1 && format(' [{0}/{1}]', matrix.shard, inputs.eunit-shards) || '' }}
+    needs: [compile, prepare-checks]
     if: ${{ inputs.enable-eunit }}
     runs-on: ubuntu-24.04
     strategy:
@@ -452,6 +475,8 @@ jobs:
         # hands the version-file to setup below instead of the otp-version
         # default, so tests run on the same OTP as compile and dialyzer.
         otp: ${{ fromJSON(inputs.otp-matrix || (inputs.version-file != '' && '[""]') || format('["{0}"]', inputs.otp-version)) }}
+        # One leg for each shard; a single leg, 1, without sharding.
+        shard: ${{ fromJSON(needs.prepare-checks.outputs.eunit-shards) }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     steps:
@@ -479,17 +504,23 @@ jobs:
         env:
           EUNIT_ARGS: ${{ inputs.eunit-args }}
           COVER_FLAG: ${{ inputs.enable-coverage && github.event_name == 'pull_request' && '--cover' || '' }}
-        run: rebar3 eunit $EUNIT_ARGS $COVER_FLAG
+          SHARD: ${{ inputs.eunit-shards > 1 && format('{0}/{1}', matrix.shard, inputs.eunit-shards) || '' }}
+        run: |
+          if [ -n "$SHARD" ]; then
+            rebar3 proctor eunit --shard "$SHARD" $EUNIT_ARGS $COVER_FLAG
+          else
+            rebar3 eunit $EUNIT_ARGS $COVER_FLAG
+          fi
       - name: Upload coverdata
         if: ${{ inputs.enable-coverage && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coverdata-eunit-otp${{ matrix.otp }}
+          name: coverdata-eunit-otp${{ matrix.otp }}${{ inputs.eunit-shards > 1 && format('-shard{0}', matrix.shard) || '' }}
           path: _build/test/cover/eunit.coverdata
 
   ct:
-    name: Common Test${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}
-    needs: compile
+    name: Common Test${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}${{ inputs.ct-shards > 1 && format(' [{0}/{1}]', matrix.shard, inputs.ct-shards) || '' }}
+    needs: [compile, prepare-checks]
     if: ${{ inputs.enable-ct }}
     runs-on: ubuntu-24.04
     strategy:
@@ -497,6 +528,7 @@ jobs:
       matrix:
         # See the eunit matrix for the "" leg.
         otp: ${{ fromJSON(inputs.otp-matrix || (inputs.version-file != '' && '[""]') || format('["{0}"]', inputs.otp-version)) }}
+        shard: ${{ fromJSON(needs.prepare-checks.outputs.ct-shards) }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     steps:
@@ -525,12 +557,18 @@ jobs:
           CT_ARGS: ${{ inputs.ct-args }}
           CT_CONFIG: ${{ inputs.ct-config && format('--sys_config {0}', inputs.ct-config) || '' }}
           COVER_FLAG: ${{ inputs.enable-coverage && github.event_name == 'pull_request' && '--cover' || '' }}
-        run: rebar3 ct $CT_ARGS $CT_CONFIG $COVER_FLAG
+          SHARD: ${{ inputs.ct-shards > 1 && format('{0}/{1}', matrix.shard, inputs.ct-shards) || '' }}
+        run: |
+          if [ -n "$SHARD" ]; then
+            rebar3 proctor ct --shard "$SHARD" $CT_ARGS $CT_CONFIG $COVER_FLAG
+          else
+            rebar3 ct $CT_ARGS $CT_CONFIG $COVER_FLAG
+          fi
       - name: Upload coverdata
         if: ${{ inputs.enable-coverage && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: coverdata-ct-otp${{ matrix.otp }}
+          name: coverdata-ct-otp${{ matrix.otp }}${{ inputs.ct-shards > 1 && format('-shard{0}', matrix.shard) || '' }}
           path: _build/test/cover/ct.coverdata
 
   coverage:
@@ -560,8 +598,8 @@ jobs:
           path: _build/test/cover/legs
       - name: Compile and generate coverage report
         run: |
-          # Every OTP leg uploads the same file names, so each was downloaded
-          # into its own directory. covertool reads only eunit.coverdata and
+          # Every OTP leg and every shard uploads the same file names, so each
+          # was downloaded into its own directory. covertool reads only eunit.coverdata and
           # ct.coverdata, so merge each kind's legs into that one file; cover
           # adds the counts, and the report covers every leg, not just one.
           shopt -s nullglob
