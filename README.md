@@ -482,6 +482,42 @@ jobs:
 
 Services (PostgreSQL, Kafka) use native GitHub Actions service containers with built-in health checks — the job won't start until all services are healthy. The `extra-services-compose` input is the escape hatch for additional services (authz-mock, fake-gcs-server, etc.) that aren't built in.
 
+### Sharding tests
+
+A slow test run can be split across parallel jobs with
+[proctor](https://hex.pm/packages/proctor). Add the plugin to the project:
+
+```erlang
+{project_plugins, [{proctor, "0.3.0"}]}.
+```
+
+and say how many jobs each kind gets:
+
+```yaml
+jobs:
+  ci:
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.5.0
+    with:
+      enable-ct: true
+      ct-shards: 3
+      eunit-shards: 2
+```
+
+Each job runs `rebar3 proctor ct --shard I/N` (or `eunit`), so every suite
+and module lands in exactly one job. The jobs are named `Common Test [1/3]`
+and so on; a branch protection rule that names `Common Test` has to name the
+shards instead.
+
+Shards are evened out by run time when the repository holds a
+`proctor.timings` file, which `rebar3 proctor ct --record` and
+`rebar3 proctor eunit --record` write. Without it each shard gets the same
+number of suites. `rebar3 proctor ct --times` shows which suites take the
+time; one suite that takes longer than all the others together caps what
+sharding can save.
+
+With `enable-coverage` the coverdata of every shard is merged, as it is for
+an `otp-matrix`.
+
 ### Auto-detect .tool-versions
 
 If your project has a `.tool-versions` file, it will be used automatically — no configuration needed:
@@ -898,6 +934,8 @@ jobs:
 | `ct-args` | — | Extra args for `rebar3 ct` |
 | `eunit-args` | — | Extra args for `rebar3 eunit` (e.g. `--module=foo_tests`) |
 | `rebar3-compile-args` | — | Extra args for `rebar3 compile` |
+| `eunit-shards` | `1` | Split EUnit across this many parallel jobs. Needs the `proctor` plugin, see [Sharding tests](#sharding-tests) |
+| `ct-shards` | `1` | Split Common Test across this many parallel jobs. Needs the `proctor` plugin |
 
 ### Secrets (reusable workflow)
 
@@ -968,7 +1006,7 @@ Requires `pull-requests: write` permission on the caller's `ci` job.
 
 The badge color reflects coverage level: green (90%+), yellow (70%+), orange (50%+), red (below 50%).
 
-With an `otp-matrix`, the coverdata from every OTP leg is merged, so a line counts as covered if any leg ran it.
+With an `otp-matrix`, the coverdata from every OTP leg is merged, so a line counts as covered if any leg ran it. The same holds for `eunit-shards` and `ct-shards`.
 
 ### Security Audit (`enable-audit`)
 
