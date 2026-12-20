@@ -7,6 +7,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 python3 - "$ROOT/.github/workflows/ci.yml" <<'PY'
+import glob
+import os
 import re
 import sys
 
@@ -81,10 +83,17 @@ for name, title, command in [("eunit", "EUnit", "eunit"), ("ct", "Common Test", 
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
 
-own = [str(s["uses"]) for job in jobs.values() for s in job.get("steps", []) if str(s.get("uses", "")).startswith("Taure/erlang-ci")]
-versions = {use.split("@", 1)[1] for use in own}
-check("every erlang-ci action is pinned to a release tag", bool(own) and all(re.fullmatch(r"v\d+\.\d+\.\d+", v) for v in versions))
-check("every erlang-ci action is pinned to the same release", len(versions) == 1)
+steps = [s for job in jobs.values() for s in job.get("steps", [])]
+for path in glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "..", "..", "**", "action.yml"), recursive=True):
+    with open(path) as handle:
+        steps += yaml.safe_load(handle).get("runs", {}).get("steps", [])
+uses = [str(job["uses"]) for job in jobs.values() if "uses" in job] + [str(s.get("uses", "")) for s in steps]
+own = [use for use in uses if use.lower().startswith("taure/erlang-ci")]
+fetched = [s.get("with", {}) for s in steps if str(s.get("with", {}).get("repository", "")).lower() == "taure/erlang-ci"]
+versions = {use.split("@", 1)[1] if "@" in use else "" for use in own} | {str(w.get("ref", "")) for w in fetched}
+check("ci.yml uses erlang-ci actions and checks out erlang-ci", bool(own) and bool(fetched))
+check("every erlang-ci reference is pinned to a release tag", all(re.fullmatch(r"v\d+\.\d+\.\d+", v) for v in versions))
+check("every erlang-ci reference is pinned to the same release", len(versions) == 1)
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY

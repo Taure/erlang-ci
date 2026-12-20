@@ -9,7 +9,7 @@ A standardized CI/CD pipeline for Erlang/OTP projects.
 3. **Standalone composite actions** — use individual tools (dialyzer, ELP, audit, SBOM, mutate) independently
 4. **Setup action** — just setup + caching, bring your own jobs
 
-> **Security:** All release tags are immutable (protected by repository rulesets). Pin to exact semver versions (e.g. `@v2.0.0`). Floating major tags (`@v1`, `@v2`) are not used, and the reusable CI workflow pins its own composite actions to the latest release, never to `main`. A change to a composite action reaches the reusable workflow in the release after that pin is raised.
+> **Security:** All release tags are immutable (protected by repository rulesets). Pin to exact semver versions (e.g. `@v2.0.0`). Floating major tags (`@v1`, `@v2`) are not used, and the reusable CI workflow pins its own composite actions and the scripts it checks out to the latest release, never to `main`. A change to a composite action reaches the reusable workflow in the release after that pin is raised.
 
 ## Quick start
 
