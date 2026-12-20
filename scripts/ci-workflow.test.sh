@@ -7,6 +7,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 python3 - "$ROOT/.github/workflows/ci.yml" <<'PY'
+import re
 import sys
 
 import yaml
@@ -79,6 +80,11 @@ for name, title, command in [("eunit", "EUnit", "eunit"), ("ct", "Common Test", 
 
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
+
+own = [str(s["uses"]) for job in jobs.values() for s in job.get("steps", []) if str(s.get("uses", "")).startswith("Taure/erlang-ci")]
+versions = {use.split("@", 1)[1] for use in own}
+check("every erlang-ci action is pinned to a release tag", bool(own) and all(re.fullmatch(r"v\d+\.\d+\.\d+", v) for v in versions))
+check("every erlang-ci action is pinned to the same release", len(versions) == 1)
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY
