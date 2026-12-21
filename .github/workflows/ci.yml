@@ -287,16 +287,16 @@ jobs:
               { name: 'Sheldon',       command: 'spellcheck',   key: 'enable-sheldon' },
             ];
 
-            // Main-only checks (artifacts, publish)
-            const mainOnly = [
+            // PR and main: a doc build that fails only after merge leaves main red
+            const always = [
               { name: 'Documentation', command: 'ex_doc',       key: 'enable-ex-doc' },
             ];
 
             for (const c of prOnly) {
               if (inputs[c.key] && isPR) checks.push(c);
             }
-            for (const c of mainOnly) {
-              if (inputs[c.key] && isPush) checks.push(c);
+            for (const c of always) {
+              if (inputs[c.key] && (isPR || isPush)) checks.push(c);
             }
             core.setOutput('has-checks', checks.length > 0 ? 'true' : 'false');
 
