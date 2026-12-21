@@ -64,6 +64,7 @@ Steps are automatically scoped to where they provide value. No configuration nee
 | EUnit / CT | Yes | Yes | Catch merge-induced breakage |
 | Audit | Yes | Yes | Advisories can appear anytime |
 | SBOM scan | Yes | Yes | Catch vulnerabilities early |
+| Documentation (ex_doc) | Yes | Yes | A missing doc plugin or a broken doc fails the PR, not main |
 | Format / Xref | Yes | — | Already validated in PR |
 | Dialyzer | Yes | — | Already validated in PR |
 | Lint / Hank / Sheldon | Yes | — | Already validated in PR |
@@ -71,7 +72,6 @@ Steps are automatically scoped to where they provide value. No configuration nee
 | Coverage | Yes | — | Already validated in PR |
 | Mutation testing | Yes | — | Already PR-only (diff mode) |
 | Summary comment | Yes | — | PR context only |
-| Documentation (ex_doc) | — | Yes | Publish on merge |
 | SBOM artifact upload | — | Yes | Persist for releases |
 | Dependency submission | — | Yes | Update GitHub dep graph |
 
