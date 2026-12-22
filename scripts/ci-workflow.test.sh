@@ -80,6 +80,17 @@ for name, title, command in [("eunit", "EUnit", "eunit"), ("ct", "Common Test", 
         "matrix.shard" in step(job, "Upload coverdata")["with"]["name"],
     )
 
+for path in [sys.argv[1], os.path.join(os.path.dirname(sys.argv[1]), "release.yml")]:
+    with open(path) as handle:
+        workflow = yaml.safe_load(handle)
+    runner = workflow[True]["workflow_call"]["inputs"]["runner"]
+    label = os.path.basename(path)
+    check("%s defaults runner to ubuntu-24.04" % label, runner["default"] == "ubuntu-24.04")
+    check(
+        "%s runs every job on inputs.runner" % label,
+        all(job.get("runs-on") == "${{ inputs.runner }}" for job in workflow["jobs"].values()),
+    )
+
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
 

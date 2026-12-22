@@ -8,6 +8,11 @@ on:
         type: string
         required: false
         default: 'cliff.toml'
+      runner:
+        description: 'Runner label for the release job (e.g. a self-hosted label). Defaults to the GitHub-hosted ubuntu-24.04 image.'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
     outputs:
       tag:
         description: 'Tag this run created. Empty when it created none.'
@@ -18,7 +23,7 @@ on:
 
 jobs:
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     permissions:
       contents: write
     outputs:
