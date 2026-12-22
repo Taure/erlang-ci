@@ -83,14 +83,16 @@ runs:
     # No restore-key without the OTP version: deps compiled on another OTP,
     # and test-profile deps rebar.lock does not pin (meck), would come back
     # stale and fail to build after an OTP bump.
+    # runner.arch: _build holds compiled NIFs, which an x64 and an arm64
+    # runner cannot share.
     - name: Restore build cache
       id: build-cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: _build
-        key: ${{ inputs.cache-key-prefix }}-build-${{ runner.os }}-${{ steps.setup-beam.outputs.otp-version }}-${{ hashFiles('rebar.config', 'rebar.lock') }}
+        key: ${{ inputs.cache-key-prefix }}-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-beam.outputs.otp-version }}-${{ hashFiles('rebar.config', 'rebar.lock') }}
         restore-keys: |
-          ${{ inputs.cache-key-prefix }}-build-${{ runner.os }}-${{ steps.setup-beam.outputs.otp-version }}-
+          ${{ inputs.cache-key-prefix }}-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.setup-beam.outputs.otp-version }}-
 
     - name: Clean stale compile artifacts
       shell: bash
