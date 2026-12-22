@@ -38,6 +38,14 @@ on:
         type: string
         required: false
         default: ''
+      runner:
+        # Private repos can point this at a self-hosted label to stop paying for
+        # minutes. Keep public repos on the default: a self-hosted runner there
+        # would run code from any fork's pull request.
+        description: 'Runner label for every job (e.g. a self-hosted label). Defaults to the GitHub-hosted ubuntu-24.04 image.'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
 
       # Steps to enable/disable
       enable-fmt:
@@ -238,7 +246,7 @@ on:
 jobs:
   compile:
     name: Compile
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     steps:
@@ -262,7 +270,7 @@ jobs:
 
   prepare-checks:
     name: Prepare checks
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     outputs:
       matrix: ${{ steps.matrix.outputs.result }}
       has-checks: ${{ steps.matrix.outputs.has-checks }}
@@ -316,7 +324,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: [compile, prepare-checks]
     if: ${{ needs.prepare-checks.outputs.has-checks == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     strategy:
@@ -340,7 +348,7 @@ jobs:
     name: Dialyzer
     needs: compile
     if: ${{ inputs.enable-dialyzer && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     steps:
@@ -362,7 +370,7 @@ jobs:
     name: ELP Lint
     needs: compile
     if: ${{ inputs.enable-elp-lint && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     outputs:
@@ -388,7 +396,7 @@ jobs:
     name: ELP eqWAlize
     needs: compile
     if: ${{ inputs.enable-elp-eqwalize && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     outputs:
@@ -421,7 +429,7 @@ jobs:
   suppression-guard:
     name: No New Suppressions
     if: ${{ inputs.enable-suppression-guard && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -439,7 +447,7 @@ jobs:
     name: Audit
     needs: compile
     if: ${{ inputs.enable-audit }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     timeout-minutes: 10
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
@@ -467,7 +475,7 @@ jobs:
     name: EUnit${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}${{ inputs.eunit-shards > 1 && format(' [{0}/{1}]', matrix.shard, inputs.eunit-shards) || '' }}
     needs: [compile, prepare-checks]
     if: ${{ inputs.enable-eunit }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -522,7 +530,7 @@ jobs:
     name: Common Test${{ matrix.otp && format(' (OTP {0})', matrix.otp) || '' }}${{ inputs.ct-shards > 1 && format(' [{0}/{1}]', matrix.shard, inputs.ct-shards) || '' }}
     needs: [compile, prepare-checks]
     if: ${{ inputs.enable-ct }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -575,7 +583,7 @@ jobs:
     name: Coverage
     needs: [eunit, ct]
     if: ${{ always() && inputs.enable-coverage && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     outputs:
@@ -653,7 +661,7 @@ jobs:
     name: SBOM
     needs: compile
     if: ${{ inputs.enable-sbom }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
     outputs:
@@ -683,7 +691,7 @@ jobs:
     if: ${{ inputs.enable-dependency-submission && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: write
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -694,7 +702,7 @@ jobs:
     name: Mutation Testing
     needs: compile
     if: ${{ inputs.enable-mutate && github.event_name == 'pull_request' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     outputs:
       json: ${{ steps.mutate.outputs.json }}
     env:
@@ -736,7 +744,7 @@ jobs:
     needs: [audit, sbom, coverage, mutate, elp-lint, elp-eqwalize]
     permissions:
       pull-requests: write
-    runs-on: ubuntu-24.04
+    runs-on: ${{ inputs.runner }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:

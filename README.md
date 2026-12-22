@@ -141,6 +141,7 @@ jobs:
 | Input | Default | Description |
 |-------|---------|-------------|
 | `cliff-config` | `cliff.toml` | Path to git-cliff config file |
+| `runner` | `ubuntu-24.04` | Runner label for the release job |
 
 | Output | Description |
 |--------|-------------|
@@ -518,6 +519,31 @@ sharding can save.
 With `enable-coverage` the coverdata of every shard is merged, as it is for
 an `otp-matrix`.
 
+### Self-hosted runner (private repositories)
+
+GitHub bills Actions minutes on private repositories. Point every job at a
+self-hosted runner instead:
+
+```yaml
+jobs:
+  ci:
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.5.0
+    with:
+      runner: homelab
+```
+
+`runner` takes one label. `release.yml` takes the same input.
+
+Keep public repositories on the default `ubuntu-24.04`. On a public
+repository a self-hosted runner runs code from any fork's pull request.
+
+The runner has to provide what the GitHub-hosted image does for these jobs:
+
+- `ImageOS=ubuntu24` in the runner's environment. `erlef/setup-beam` reads it
+  to choose an OTP build and fails without it.
+- `bash`, `curl`, `git`, `jq`, `python3`, `xz`, `gh`, and Docker with the
+  compose plugin (`services:`, `extra-services-compose`).
+
 ### Auto-detect .tool-versions
 
 If your project has a `.tool-versions` file, it will be used automatically — no configuration needed:
@@ -843,6 +869,12 @@ jobs:
 | `version-file` | — | Read versions from `.tool-versions` or `mise.toml` |
 | `version-type` | — | Version match type (`strict` or `loose`). Defaults to `strict` when `version-file` is set |
 | `otp-matrix` | — | JSON array of OTP versions for matrix testing (e.g. `'["28","29"]'`). When empty, eunit and ct run on the `version-file` OTP if set, else `otp-version` |
+
+### Runner
+
+| Input | Default | Description |
+|-------|---------|-------------|
+| `runner` | `ubuntu-24.04` | Runner label for every job. See [Self-hosted runner](#self-hosted-runner-private-repositories) |
 
 ### Steps
 
