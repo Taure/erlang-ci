@@ -46,6 +46,7 @@ runs:
       run: |
         set -euo pipefail
         OTP_MAJOR=$(erl -eval 'io:format("~s", [erlang:system_info(otp_release)]), halt().' -noshell)
+        ARCH=$(uname -m)
         # ELP names each binary after the OTP *minor* it was built against, and
         # which minors a release ships changes release to release: 2026-02-27
         # shipped otp-26.2/27.3/28, 2026-08-10 shipped otp-27.3/28.5/29. A
@@ -58,10 +59,10 @@ runs:
                   --repo WhatsApp/erlang-language-platform \
                   --json assets \
                   --jq ".assets[].name
-                        | select(test(\"^elp-linux-x86_64-unknown-linux-gnu-otp-${OTP_MAJOR}([.][0-9]+)?[.]tar[.]gz$\"))" \
+                        | select(test(\"^elp-linux-${ARCH}-unknown-linux-gnu-otp-${OTP_MAJOR}([.][0-9]+)?[.]tar[.]gz$\"))" \
                 | sort -V | tail -1)
         if [ -z "$ASSET" ]; then
-          echo "::error::ELP ${ELP_VERSION} ships no linux x86_64 binary for OTP ${OTP_MAJOR}. Pass a newer elp-version, or check which OTP majors that release built."
+          echo "::error::ELP ${ELP_VERSION} ships no linux ${ARCH} binary for OTP ${OTP_MAJOR}. Pass a newer elp-version, or check which OTP majors that release built."
           exit 1
         fi
         echo "Installing $ASSET"
