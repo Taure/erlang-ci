@@ -956,7 +956,7 @@ jobs:
 | `audit-ignores` | — | GHSA IDs to skip (space- or comma-separated). For unpatched advisories that do not apply; document each in SECURITY.md. |
 | `audit-otp` | `false` | Also audit the OTP applications the project runs on (rebar3_audit >= 0.3) |
 | `audit-reachability` | `false` | Rule out findings whose vulnerable code nothing references; they are reported but do not fail (rebar3_audit >= 0.4) |
-| `audit-provenance` | `false` | Verify the build provenance attestations of Hex dependencies; one that does not verify fails, a dependency without one does not (rebar3_audit >= 0.6) |
+| `audit-provenance` | `false` | Verify the build provenance attestations of Hex dependencies; one that does not verify fails, a dependency without one does not. Fails if rebar3_audit is older than 0.6 |
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
 | `enable-sbom` | `false` | Generate CycloneDX SBOM via `rebar3 sbom` |
 | `enable-sbom-scan` | `false` | Scan SBOM for vulnerabilities using Trivy (requires `enable-sbom`) |
@@ -1137,6 +1137,8 @@ with:
 ```
 
 `audit-otp` also checks the OTP applications the project runs on (erts, ssl, inets and so on) against the erlang/otp security advisories, which Dependabot does not see. It audits the OTP this job installs, so it is only meaningful when that is the OTP you ship. `audit-reachability` rules out findings whose vulnerable code nothing in the project references; they stay in the summary, marked not reachable, and do not fail the job. `audit-provenance` checks each Hex dependency's build attestation against the checksum in `rebar.lock`, see [Hex provenance](#hex-provenance).
+
+`audit-provenance` fails the job when the installed rebar3_audit is older than 0.6. Pin `{rebar3_audit, "~> 0.7"}` in `rebar.config`: a loose or missing version is resolved against the Hex index the build cache restores, which can still list only older releases.
 
 ```yaml
 with:
