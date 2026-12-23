@@ -1,0 +1,247 @@
+name: Hex Provenance
+
+# Attests where a Hex release was built. The job rebuilds the package tarball
+# from the tag and signs a SLSA build provenance attestation for it only when
+# its sha256 equals the checksum hex.pm serves, which is the checksum that
+# rebar.lock records. Hex tarballs are reproducible, so a rebuild from the
+# right commit gives the same bytes.
+#
+# This is a separate workflow from hex-publish.yml because GitHub validates
+# the permissions a called workflow requests when the run starts: an
+# `attestations: write` job inside hex-publish.yml would fail every caller
+# that does not grant it.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Existing vX.Y.Z tag whose Hex release to attest, normally the `tag` output of release.yml'
+        type: string
+        required: true
+      otp-version:
+        description: 'Erlang/OTP version. Ignored if a version file is used. Defaults to 29 when there is no .tool-versions.'
+        type: string
+        required: false
+        default: ''
+      rebar3-version:
+        description: 'Rebar3 version. Ignored if a version file is used.'
+        type: string
+        required: false
+        default: '3'
+      version-file:
+        description: 'Read versions from file (.tool-versions or mise.toml). Defaults to .tool-versions when it exists and otp-version is empty.'
+        type: string
+        required: false
+        default: ''
+    outputs:
+      digest:
+        description: 'sha256 of the attested tarball, which equals the Hex checksum'
+        value: ${{ jobs.hex-provenance.outputs.digest }}
+      attestation-url:
+        description: 'URL of the attestation'
+        value: ${{ jobs.hex-provenance.outputs.attestation-url }}
+
+permissions: {}
+
+jobs:
+  hex-provenance:
+    name: Attest Hex release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # the OIDC token Sigstore exchanges for a signing certificate
+      attestations: write # stores the attestation on this repository
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      attestation-url: ${{ steps.attest.outputs.attestation-url }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check trigger and tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          case "$EVENT_NAME" in
+            push | workflow_dispatch | release) ;;
+            *)
+              echo "::error::Hex provenance runs on push, workflow_dispatch and release only, not $EVENT_NAME."
+              exit 1
+              ;;
+          esac
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The tag input must look like v1.2.3."
+            exit 1
+          fi
+
+      # vsn comes from git, so the tag has to be the checked-out ref and every
+      # tag has to be present.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag is on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "$DEFAULT_BRANCH" ]; then
+            echo "::error::Could not determine the default branch from the $GITHUB_EVENT_NAME event."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor HEAD "refs/remotes/origin/$DEFAULT_BRANCH"; then
+            echo "::error::$TAG is not on $DEFAULT_BRANCH. Only commits on the default branch are attested."
+            exit 1
+          fi
+
+      # No Taure/erlang-ci setup action here: it restores build caches and is
+      # referenced by branch, and neither belongs in a job that signs.
+      - name: Select OTP and rebar3 versions
+        id: versions
+        env:
+          VERSION_FILE: ${{ inputs.version-file }}
+          OTP_VERSION: ${{ inputs.otp-version }}
+          REBAR3_VERSION: ${{ inputs.rebar3-version }}
+        run: |
+          if [ -z "$VERSION_FILE" ] && [ -z "$OTP_VERSION" ] && [ -f .tool-versions ]; then
+            VERSION_FILE=.tool-versions
+          fi
+          if [ -n "$VERSION_FILE" ]; then
+            {
+              echo "file=$VERSION_FILE"
+              echo "type=strict"
+              echo "otp="
+              echo "rebar3="
+            } >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "file="
+              echo "type=loose"
+              echo "otp=${OTP_VERSION:-29}"
+              echo "rebar3=${REBAR3_VERSION:-3}"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: ${{ steps.versions.outputs.otp }}
+          rebar3-version: ${{ steps.versions.outputs.rebar3 }}
+          version-file: ${{ steps.versions.outputs.file }}
+          version-type: ${{ steps.versions.outputs.type }}
+
+      - name: Preflight
+        id: preflight
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+          app_key() {
+            sed -nE "s/.*\{$1, *\"?([^\"}]+)\"?\}.*/\1/p" "$2" | head -n 1
+          }
+
+          shopt -s nullglob
+          APP_SRC=(src/*.app.src)
+          [ "${#APP_SRC[@]}" -eq 1 ] ||
+            fail "Expected exactly one src/*.app.src. Umbrella projects are not supported."
+          APP=$(basename "${APP_SRC[0]}" .app.src)
+          # With other apps beside the root one, rebar3_hex asks which to
+          # build, and there is no terminal here to answer it.
+          OTHER_APPS=(apps/*/src/*.app.src lib/*/src/*.app.src)
+          if [ "${#OTHER_APPS[@]}" -gt 0 ]; then
+            echo "app-arg=$APP" >> "$GITHUB_OUTPUT"
+          fi
+
+          rebar3 compile
+
+          [ -f _build/default/plugins/rebar3_hex/ebin/rebar3_hex.app ] ||
+            fail "rebar3_hex is not a plugin of this project. Add {rebar3_hex, \"~> 7.5\"} to project_plugins."
+
+          APP_FILE="_build/default/lib/$APP/ebin/$APP.app"
+          VSN=$(app_key vsn "$APP_FILE")
+          [ "$VSN" = "${TAG#v}" ] ||
+            fail "rebar3 computes version '$VSN' for $APP, which does not match $TAG."
+          PKG=$(app_key pkg_name "$APP_FILE")
+          PKG=${PKG:-$APP}
+
+          # Called right after hex-publish.yml, the release can take a moment
+          # to show up in the API.
+          RELEASE="$RUNNER_TEMP/hex-release.json"
+          for _ in 1 2 3 4 5 6; do
+            STATUS=$(curl -s -o "$RELEASE" -w '%{http_code}' "https://hex.pm/api/packages/$PKG/releases/$VSN" || true)
+            [ "$STATUS" = "404" ] || break
+            sleep 10
+          done
+          case "$STATUS" in
+            200) ;;
+            404) fail "$PKG $VSN is not on Hex. Only a published release can be attested." ;;
+            *) fail "Could not read $PKG $VSN from Hex (HTTP $STATUS)." ;;
+          esac
+
+          CHECKSUM=$(jq -r '.checksum // empty' "$RELEASE")
+          [[ "$CHECKSUM" =~ ^[0-9a-f]{64}$ ]] ||
+            fail "Hex returned no sha256 checksum for $PKG $VSN."
+
+          # Hex records the OIDC claims of a release published with Workload
+          # Identity. One published from another repository is not ours to
+          # vouch for.
+          PUBLISHED_FROM=$(jq -r '.oidc_claims.repository // empty' "$RELEASE")
+          if [ -n "$PUBLISHED_FROM" ] && [ "$PUBLISHED_FROM" != "$GITHUB_REPOSITORY" ]; then
+            fail "Hex says $PKG $VSN was published from $PUBLISHED_FROM, not $GITHUB_REPOSITORY."
+          fi
+
+          {
+            echo "package=$PKG"
+            echo "version=$VSN"
+            echo "app=$APP"
+            echo "checksum=$CHECKSUM"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the tarball and compare it with Hex
+        id: build
+        env:
+          PKG: ${{ steps.preflight.outputs.package }}
+          VSN: ${{ steps.preflight.outputs.version }}
+          APP: ${{ steps.preflight.outputs.app }}
+          APP_ARG: ${{ steps.preflight.outputs.app-arg }}
+          CHECKSUM: ${{ steps.preflight.outputs.checksum }}
+        run: |
+          OUT="_build/default/lib/$APP/hex"
+          rm -rf "$OUT"
+          ARGS=()
+          if [ -n "$APP_ARG" ]; then
+            ARGS+=(--app "$APP_ARG")
+          fi
+          rebar3 hex build package "${ARGS[@]}"
+          TARBALL="$OUT/$PKG-$VSN.tar"
+          [ -f "$TARBALL" ] || {
+            echo "::error::rebar3 hex build wrote no $TARBALL."
+            exit 1
+          }
+          DIGEST=$(sha256sum "$TARBALL" | cut -d' ' -f1)
+          if [ "$DIGEST" != "$CHECKSUM" ]; then
+            echo "::error::The tarball rebuilt from $TAG has sha256 $DIGEST, Hex serves $CHECKSUM. Nothing is attested. A different rebar3_hex version, a file outside git, or a release built from another commit all change the bytes."
+            exit 1
+          fi
+          {
+            echo "tarball=$TARBALL"
+            echo "digest=$DIGEST"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        id: attest
+        with:
+          subject-path: ${{ steps.build.outputs.tarball }}
+
+      - name: Summary
+        env:
+          PKG: ${{ steps.preflight.outputs.package }}
+          VSN: ${{ steps.preflight.outputs.version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          URL: ${{ steps.attest.outputs.attestation-url }}
+        run: |
+          echo "Attested [$PKG $VSN](https://hex.pm/packages/$PKG/$VSN), sha256 \`$DIGEST\`, built from $TAG: $URL" >> "$GITHUB_STEP_SUMMARY"
