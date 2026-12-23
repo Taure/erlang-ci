@@ -31,6 +31,8 @@ jobs:
         run: bash scripts/check-suppressions.test.sh
       - name: Run eqwalize-scope tests
         run: bash scripts/eqwalize-scope.test.sh
+      - name: Run elp-result tests
+        run: bash scripts/elp-result.test.sh
       - name: Run hex-publish workflow tests
         run: bash scripts/hex-publish-workflow.test.sh
       - name: Run hex-provenance workflow tests

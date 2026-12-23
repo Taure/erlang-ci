@@ -26,6 +26,13 @@ inputs:
     description: 'Base ref for eqwalize-scope: diff (e.g. origin/main)'
     required: false
     default: ''
+  allow-empty:
+    description: >-
+      Pass eqWAlize when elp analysed none of this repo's modules. Off by
+      default: that result almost always means elp failed to load the project,
+      and counting zero errors from it would pass the gate on nothing.
+    required: false
+    default: 'false'
 
 outputs:
   lint-json:
@@ -89,27 +96,29 @@ runs:
       if: ${{ inputs.mode == 'lint' || inputs.mode == 'both' }}
       id: lint
       shell: bash
+      # elp exits non-zero both when it reports diagnostics and when it cannot
+      # run at all, so the exit code is recorded rather than acted on here and
+      # elp-result.sh tells the two apart.
       run: |
         set +e
-        elp lint --format json > elp-lint-output.jsonl
-        set -e
+        elp lint --format json --color never > elp-lint.out 2> elp-lint.err
+        echo "rc=$?" >> "$GITHUB_OUTPUT"
 
     - name: Extract lint summary
       if: ${{ inputs.mode == 'lint' || inputs.mode == 'both' }}
       id: lint-extract
       shell: bash
+      env:
+        ELP_RC: ${{ steps.lint.outputs.rc }}
       run: |
-        if [ ! -f elp-lint-output.jsonl ] || [ ! -s elp-lint-output.jsonl ]; then
-          summary='{"errors":0,"warnings":0,"total":0}'
-        else
-          summary=$(grep '^\s*{' elp-lint-output.jsonl | jq -sc '
-            [.[] | select((.path // "") | test("(^|/)_build/") | not)] | {
-              errors: [.[] | select(.severity == "error" or .severity == "Error")] | length,
-              warnings: [.[] | select(.severity == "warning" or .severity == "Warning")] | length,
-              total: length
-            }')
-          summary=${summary:-'{"errors":0,"warnings":0,"total":0}'}
-        fi
+        "$GITHUB_ACTION_PATH/../scripts/elp-result.sh" lint \
+          elp-lint.out elp-lint.err "${ELP_RC:-missing}" elp-lint-output.jsonl
+        summary=$(jq -sc '
+          [.[] | select((.path // "") | test("(^|/)_build/") | not)] | {
+            errors: [.[] | select(.severity == "error" or .severity == "Error")] | length,
+            warnings: [.[] | select(.severity == "warning" or .severity == "Warning")] | length,
+            total: length
+          }' elp-lint-output.jsonl)
         echo "json<<ELP_LINT_EOF" >> "$GITHUB_OUTPUT"
         echo "$summary" >> "$GITHUB_OUTPUT"
         echo "ELP_LINT_EOF" >> "$GITHUB_OUTPUT"
@@ -123,10 +132,14 @@ runs:
       if: ${{ inputs.mode == 'eqwalize' || inputs.mode == 'both' }}
       id: eqwalize
       shell: bash
+      # --stats and --list-modules are the evidence that elp analysed this
+      # project: without them a project elp could not load printed nothing,
+      # and nothing counted as zero errors.
       run: |
         set +e
-        elp eqwalize-all --format json > elp-eqwalize-output.jsonl
-        set -e
+        elp eqwalize-all --format json --stats --list-modules --color never \
+          > elp-eqwalize.out 2> elp-eqwalize.err
+        echo "rc=$?" >> "$GITHUB_OUTPUT"
 
     - name: Extract eqWAlize summary
       if: ${{ inputs.mode == 'eqwalize' || inputs.mode == 'both' }}
@@ -135,7 +148,11 @@ runs:
       env:
         EQW_SCOPE: ${{ inputs.eqwalize-scope }}
         EQW_BASE: ${{ inputs.base-ref }}
+        ELP_RC: ${{ steps.eqwalize.outputs.rc }}
+        ELP_ALLOW_EMPTY: ${{ inputs.allow-empty }}
       run: |
+        "$GITHUB_ACTION_PATH/../scripts/elp-result.sh" eqwalize \
+          elp-eqwalize.out elp-eqwalize.err "${ELP_RC:-missing}" elp-eqwalize-output.jsonl
         if [ "$EQW_SCOPE" = "diff" ]; then
           if [ -z "$EQW_BASE" ]; then
             echo "::error::eqwalize-scope: diff needs base-ref"
@@ -143,16 +160,13 @@ runs:
           fi
           summary=$("$GITHUB_ACTION_PATH/../scripts/eqwalize-scope.sh" \
             elp-eqwalize-output.jsonl "$EQW_BASE")
-        elif [ ! -f elp-eqwalize-output.jsonl ] || [ ! -s elp-eqwalize-output.jsonl ]; then
-          summary='{"errors":0,"warnings":0,"total":0}'
         else
-          summary=$(grep '^\s*{' elp-eqwalize-output.jsonl | jq -sc '
+          summary=$(jq -sc '
             [.[] | select((.path // "") | test("(^|/)_build/") | not)] | {
               errors: [.[] | select(.severity == "error" or .severity == "Error")] | length,
               warnings: [.[] | select(.severity == "warning" or .severity == "Warning")] | length,
               total: length
-            }')
-          summary=${summary:-'{"errors":0,"warnings":0,"total":0}'}
+            }' elp-eqwalize-output.jsonl)
         fi
         echo "json<<ELP_EQW_EOF" >> "$GITHUB_OUTPUT"
         echo "$summary" >> "$GITHUB_OUTPUT"
