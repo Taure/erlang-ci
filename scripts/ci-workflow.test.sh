@@ -106,6 +106,51 @@ check(
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
 
+def needs(job):
+    n = job.get("needs", [])
+    return [n] if isinstance(n, str) else n
+
+
+# A docs-only pull request skips everything that the changes job gates, and
+# CI OK reports for the run. A job that reaches neither would run anyway, and a
+# job CI OK does not wait for could fail without failing the gate.
+gate = jobs["ci-ok"]
+check("CI OK is named CI OK and always runs", gate["name"] == "CI OK" and "always()" in gate["if"])
+check(
+    "CI OK waits for every job but the summary",
+    set(needs(gate)) == set(jobs) - {"ci-ok", "summary"},
+)
+gate_env = gate["steps"][0]["env"]["FAILED"]
+check(
+    "CI OK fails on a failed or cancelled job",
+    "contains(needs.*.result, 'failure')" in gate_env and "contains(needs.*.result, 'cancelled')" in gate_env,
+)
+
+
+def reaches_changes(name, seen=()):
+    return any(n == "changes" or (n not in seen and reaches_changes(n, seen + (name,))) for n in needs(jobs[name]))
+
+
+for name, job in sorted(jobs.items()):
+    if name in ("changes", "ci-ok", "summary"):
+        continue
+    check("%s waits for the changes job" % name, reaches_changes(name))
+    if "changes" in needs(job) or "always()" in str(job.get("if", "")):
+        check(
+            "%s skips a docs-only pull request" % name,
+            "needs.changes.outputs.code == 'true'" in str(job.get("if", "")),
+        )
+
+check(
+    "skip-paths defaults to the docs globs",
+    inputs["skip-paths"]["default"].split() == ["docs/**", "**.md", "guides/**", "LICENSE", ".gitignore"],
+)
+classify = [s for s in jobs["changes"]["steps"] if s.get("id") == "classify"][0]
+check(
+    "changes classifies with the skip-paths input",
+    classify["env"]["SKIP_PATHS"] == "${{ inputs.skip-paths }}" and "detect-changes.js" in classify["with"]["script"],
+)
+
 steps = [s for job in jobs.values() for s in job.get("steps", [])]
 for path in glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "..", "..", "**", "action.yml"), recursive=True):
     with open(path) as handle:

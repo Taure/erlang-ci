@@ -334,6 +334,15 @@ describe('renderMutateSection', () => {
     assert.ok(!text.includes('timed out'));
   });
 
+  it('renders zero mutants as neutral, not a red 0%', () => {
+    const json = JSON.stringify({ score: 0, total: 0, killed: 0, survived: 0, timed_out: 0 });
+    const text = renderMutateSection(json).join('\n');
+    assert.ok(text.includes(':white_circle:'));
+    assert.ok(text.includes('no changed lines'));
+    assert.ok(!text.includes(':red_circle:'));
+    assert.ok(!text.includes('0%'));
+  });
+
   it('formats integer scores without decimals', () => {
     const json = JSON.stringify({ score: 80, total: 10, killed: 8, survived: 2, timed_out: 0 });
     const lines = renderMutateSection(json);

@@ -46,6 +46,22 @@ on:
         type: string
         required: false
         default: 'ubuntu-24.04'
+      skip-paths:
+        # Filtering in the caller's `paths-ignore` stops the workflow from
+        # starting, so a required check never reports and a docs-only PR waits
+        # forever. Skipped jobs report, and the CI OK gate passes.
+        description: >-
+          Whitespace-separated globs. A pull request that changes only matching
+          paths skips every job but CI OK. `*` stays within a directory, `**`
+          crosses them. Empty runs everything.
+        type: string
+        required: false
+        default: |
+          docs/**
+          **.md
+          guides/**
+          LICENSE
+          .gitignore
 
       # Steps to enable/disable
       enable-fmt:
@@ -264,8 +280,50 @@ on:
         default: ''
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.classify.outputs.code }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        if: ${{ github.event_name == 'pull_request' && inputs.skip-paths != '' }}
+        with:
+          persist-credentials: false
+          # The merge commit and its parents: enough to diff against the base.
+          fetch-depth: 2
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: Taure/erlang-ci
+          ref: v2.12.0
+          path: .erlang-ci
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Classify changed paths
+        id: classify
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SKIP_PATHS: ${{ inputs.skip-paths }}
+        with:
+          script: |
+            // A pinned release older than the classifier has no script to
+            // load; run everything rather than guess.
+            const script = './.erlang-ci/scripts/detect-changes.js';
+            if (!require('fs').existsSync(script)) {
+              core.setOutput('code', 'true');
+              return;
+            }
+            const { detect } = require(script);
+            const code = detect({ event: process.env.EVENT_NAME, skipPaths: process.env.SKIP_PATHS });
+            if (!code) core.notice('Only skip-paths changed; every check is skipped and CI OK passes.');
+            core.setOutput('code', code ? 'true' : 'false');
+
   compile:
     name: Compile
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
@@ -290,6 +348,8 @@ jobs:
 
   prepare-checks:
     name: Prepare checks
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ${{ inputs.runner }}
     outputs:
       matrix: ${{ steps.matrix.outputs.result }}
@@ -448,7 +508,8 @@ jobs:
 
   suppression-guard:
     name: No New Suppressions
-    if: ${{ inputs.enable-suppression-guard && github.event_name == 'pull_request' }}
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' && inputs.enable-suppression-guard && github.event_name == 'pull_request' }}
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 5
     steps:
@@ -605,8 +666,10 @@ jobs:
 
   coverage:
     name: Coverage
-    needs: [eunit, ct]
-    if: ${{ always() && inputs.enable-coverage && github.event_name == 'pull_request' }}
+    # always() keeps a failed test leg from hiding the coverage of the rest,
+    # so the docs-only skip has to be checked here as well.
+    needs: [changes, eunit, ct]
+    if: ${{ always() && needs.changes.outputs.code == 'true' && inputs.enable-coverage && github.event_name == 'pull_request' }}
     runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
@@ -825,3 +888,40 @@ jobs:
                 body,
               });
             }
+
+  # The one check a caller's ruleset should require (`ci / CI OK`). Job names
+  # change with the OTP matrix and skipped jobs never report, so neither works
+  # as a required check on its own. A skipped job passes here; a failed or
+  # cancelled one fails it.
+  ci-ok:
+    name: CI OK
+    if: ${{ always() }}
+    needs:
+      - changes
+      - compile
+      - prepare-checks
+      - checks
+      - dialyzer
+      - elp-lint
+      - elp-eqwalize
+      - suppression-guard
+      - audit
+      - eunit
+      - ct
+      - coverage
+      - sbom
+      - dependency-submission
+      - mutate
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Check results
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          if [ "$FAILED" != false ]; then
+            echo "::error::A job failed or was cancelled"
+            exit 1
+          fi
