@@ -124,14 +124,12 @@ Set `skip-paths` to your own list, or to `''` to run everything on every pull re
 The release workflow cuts the version from the squash-merged pull request title: `fix:` is a patch, `feat:` a minor and `!` a major, at 0.x too. `enable-semver-check` makes a pull request fail when its title plans a smaller bump than its API change needs, so a removed export cannot ship as a `fix:`.
 
 ```yaml
-on:
-  pull_request:
-    # The title is read from the event, so a renamed pull request needs a new run.
-    types: [opened, synchronize, reopened, edited]
-
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.0
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.1
+    permissions:
+      contents: write
+      pull-requests: write
     with:
       enable-semver-check: true
 ```
@@ -140,7 +138,7 @@ The `Semver` job runs [rebar3_semver](https://github.com/Taure/rebar3_semver) on
 
 The plugin is installed as a rebar3 global plugin, so `rebar.config` needs no change. `semver-plugin-ref` picks the version: a `vX.Y.Z` tag (the default, until rebar3_semver is on Hex), any other git ref of Taure/rebar3_semver, or an exact Hex version `X.Y.Z`. A project whose `rebar.config` declares `rebar3_semver` in `plugins` or `project_plugins` gets its own pin instead.
 
-A re-run of a failed job replays the event it started from, title included. Fix the title and the `edited` trigger above starts a fresh run; without it, push a commit. `edited` also fires when the description changes, which runs the whole pipeline again. The semver check arrived in v2.14.0.
+The job reads the title from the API when it runs, not from the event, so after renaming a pull request, re-run the failed `Semver` job. There is no need to add `edited` to `pull_request.types`, which would run the whole pipeline again on every description edit. In a private repository the API call needs `pull-requests: read` on the job that calls `ci.yml`. The `pull-requests: write` that `ci.yml` already asks of every caller, for the summary comment, covers it. If the call fails, the job falls back to the title the run started with and logs a warning. The semver check arrived in v2.14.0, and reads the current title since v2.14.1.
 
 ### Step reference
 

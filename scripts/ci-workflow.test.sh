@@ -10,7 +10,9 @@ python3 - "$ROOT/.github/workflows/ci.yml" <<'PY'
 import glob
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -159,12 +161,83 @@ check(
     and "github.event_name == 'pull_request'" in semver["if"],
 )
 check("semver checks out full history for the tags", str(checkout(semver).get("fetch-depth")) == "0")
+check(
+    "semver may read pull requests and nothing more",
+    semver.get("permissions") == {"contents": "read", "pull-requests": "read"},
+)
 check_step = step(semver, "Check the PR title against the API change")
 check(
-    "semver passes the PR title through the environment",
-    check_step["env"]["TITLE"] == "${{ github.event.pull_request.title }}"
-    and check_step["run"] == 'rebar3 semver --title "$TITLE"',
+    "semver passes the token, repository, number and event title through the environment",
+    check_step["env"]
+    == {
+        "GH_TOKEN": "${{ github.token }}",
+        "REPO": "${{ github.repository }}",
+        "NUMBER": "${{ github.event.pull_request.number }}",
+        "EVENT_TITLE": "${{ github.event.pull_request.title }}",
+    },
 )
+
+
+def title_check(gh=None, rebar3_code=0):
+    with tempfile.TemporaryDirectory() as temp:
+        bin_dir = os.path.join(temp, "bin")
+        os.makedirs(bin_dir)
+        gh_args = os.path.join(temp, "gh_args")
+        rebar3_args = os.path.join(temp, "rebar3_args")
+        fakes = {"rebar3": 'printf "%%s\\n" "$@" > "%s"\nexit %d\n' % (rebar3_args, rebar3_code)}
+        if gh is not None:
+            out, code = gh
+            fakes["gh"] = 'printf "%%s\\n" "$@" > "%s"\nprintf "%%s" "$FAKE_GH_OUT"\nexit %d\n' % (gh_args, code)
+        for name, body in fakes.items():
+            path = os.path.join(bin_dir, name)
+            with open(path, "w") as handle:
+                handle.write("#!/bin/sh\n" + body)
+            os.chmod(path, 0o755)
+        env = {
+            "PATH": bin_dir,
+            "GH_TOKEN": "token",
+            "REPO": "Taure/example",
+            "NUMBER": "7",
+            "EVENT_TITLE": 'fix: old "title" $(touch pwned)',
+            "FAKE_GH_OUT": gh[0] if gh else "",
+        }
+        result = subprocess.run(
+            ["/bin/bash", "-eo", "pipefail", "-c", check_step["run"]], cwd=temp, env=env, capture_output=True, text=True
+        )
+
+        def read(path):
+            return open(path).read().splitlines() if os.path.exists(path) else None
+
+        return {
+            "code": result.returncode,
+            "out": result.stdout,
+            "gh": read(gh_args),
+            "rebar3": read(rebar3_args),
+            "pwned": os.path.exists(os.path.join(temp, "pwned")),
+        }
+
+
+r = title_check(gh=('feat!: new "title" $(touch pwned)', 0))
+check("the title check asks the API for this pull request", r["gh"] == ["api", "repos/Taure/example/pulls/7", "--jq", ".title"])
+check(
+    "the title check uses the current title, verbatim",
+    r["code"] == 0 and r["rebar3"] == ["semver", "--title", 'feat!: new "title" $(touch pwned)'] and not r["pwned"],
+)
+check("the title check warns of nothing when the API answers", "::warning::" not in r["out"])
+
+for label, gh in [("the API call fails", ("", 1)), ("the API returns no title", ("", 0)), ("gh is missing", None)]:
+    r = title_check(gh=gh)
+    check(
+        "the title check falls back to the event title when %s" % label,
+        r["code"] == 0 and r["rebar3"] == ["semver", "--title", 'fix: old "title" $(touch pwned)'] and not r["pwned"],
+    )
+    check(
+        "the title check warns how to grant the permission when %s" % label,
+        "::warning::" in r["out"] and "pull-requests: read" in r["out"],
+    )
+
+r = title_check(gh=("feat: x", 0), rebar3_code=1)
+check("the title check fails when rebar3 semver fails", r["code"] == 1)
 check(
     "no run step interpolates an expression",
     not any("${{" in str(s.get("run", "")) for s in semver["steps"]),
