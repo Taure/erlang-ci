@@ -637,7 +637,7 @@ Individual tools are available as composite actions. Each assumes you've already
 | `Taure/erlang-ci` | Setup: OTP, rebar3, caching |
 | `Taure/erlang-ci/dialyzer` | PLT caching + `rebar3 dialyzer` |
 | `Taure/erlang-ci/elp` | ELP install + lint and/or eqWAlize |
-| `Taure/erlang-ci/audit` | `rebar3 audit`, optionally with `otp`, `reachability` and `provenance`, with JSON output |
+| `Taure/erlang-ci/audit` | `rebar3 audit`, optionally with `otp`, `otp-version`, `reachability` and `provenance`, with JSON output |
 | `Taure/erlang-ci/sbom` | CycloneDX SBOM + Trivy vulnerability scan |
 | `Taure/erlang-ci/mutate` | Mutation testing with `rebar3 mutate` |
 
@@ -672,6 +672,7 @@ steps:
     with:
       level: high
       otp: 'true'           # also audit OTP itself (rebar3_audit >= 0.3)
+      # otp-version: '29.1.3'  # audit the OTP you ship instead (rebar3_audit >= 0.8)
       reachability: 'true'  # rule out unreachable findings (rebar3_audit >= 0.4)
       provenance: 'true'    # verify Hex build attestations (rebar3_audit >= 0.6)
   - uses: Taure/erlang-ci/sbom@v2.0.0
@@ -955,6 +956,7 @@ jobs:
 | `audit-level` | `low` | Minimum severity to fail on (`critical`, `high`, `medium`, `low`) |
 | `audit-ignores` | — | GHSA IDs to skip (space- or comma-separated). For unpatched advisories that do not apply; document each in SECURITY.md. |
 | `audit-otp` | `false` | Also audit the OTP applications the project runs on (rebar3_audit >= 0.3) |
+| `audit-otp-version` | — | Audit this OTP release (e.g. `29.1.3`) instead of the installed one; implies `audit-otp`. Fails if rebar3_audit is older than 0.8 |
 | `audit-reachability` | `false` | Rule out findings whose vulnerable code nothing references; they are reported but do not fail (rebar3_audit >= 0.4) |
 | `audit-provenance` | `false` | Verify the build provenance attestations of Hex dependencies; one that does not verify fails, a dependency without one does not. Fails if rebar3_audit is older than 0.6 |
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
@@ -1136,9 +1138,9 @@ with:
   audit-ignores: 'GHSA-g2wm-735q-3f56 GHSA-xxxx-yyyy-zzzz'
 ```
 
-`audit-otp` also checks the OTP applications the project runs on (erts, ssl, inets and so on) against the erlang/otp security advisories, which Dependabot does not see. It audits the OTP this job installs, so it is only meaningful when that is the OTP you ship. `audit-reachability` rules out findings whose vulnerable code nothing in the project references; they stay in the summary, marked not reachable, and do not fail the job. `audit-provenance` checks each Hex dependency's build attestation against the checksum in `rebar.lock`, see [Hex provenance](#hex-provenance).
+`audit-otp` also checks the OTP applications the project runs on (erts, ssl, inets and so on) against the erlang/otp security advisories, which Dependabot does not see. It audits the OTP this job installs, so it is only meaningful when that is the OTP you ship. When you ship a different one, for example the OTP in your Docker image, set `audit-otp-version` to that exact release (`29.1.3`, not `29`): rebar3_audit looks its application versions up in erlang/otp's `otp_versions.table`, so it need not be installed. An unknown release, or a table that cannot be fetched, fails the job. `audit-reachability` rules out findings whose vulnerable code nothing in the project references; they stay in the summary, marked not reachable, and do not fail the job. `audit-provenance` checks each Hex dependency's build attestation against the checksum in `rebar.lock`, see [Hex provenance](#hex-provenance).
 
-`audit-provenance` fails the job when the installed rebar3_audit is older than 0.6. Pin `{rebar3_audit, "~> 0.7"}` in `rebar.config`: a loose or missing version is resolved against the Hex index the build cache restores, which can still list only older releases.
+`audit-provenance` fails the job when the installed rebar3_audit is older than 0.6, and `audit-otp-version` when it is older than 0.8. Pin `{rebar3_audit, "~> 0.8"}` in `rebar.config`: a loose or missing version is resolved against the Hex index the build cache restores, which can still list only older releases.
 
 ```yaml
 with:
