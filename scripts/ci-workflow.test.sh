@@ -91,6 +91,18 @@ for path in [sys.argv[1], os.path.join(os.path.dirname(sys.argv[1]), "release.ym
         all(job.get("runs-on") == "${{ inputs.runner }}" for job in workflow["jobs"].values()),
     )
 
+with open(sys.argv[1]) as handle:
+    inputs = yaml.safe_load(handle)[True]["workflow_call"]["inputs"]
+audit = [s for s in jobs["audit"]["steps"] if str(s.get("uses", "")).lower().startswith("taure/erlang-ci/audit@")][0]
+check(
+    "audit-otp-version is a string input that defaults to empty",
+    inputs["audit-otp-version"]["type"] == "string" and inputs["audit-otp-version"]["default"] == "",
+)
+check(
+    "audit passes audit-otp-version to the action's otp-version",
+    audit["with"].get("otp-version") == "${{ inputs.audit-otp-version }}",
+)
+
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
 

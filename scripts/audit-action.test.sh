@@ -38,9 +38,11 @@ rebar3() {
 
 OLD_HELP = "  -o, --output  Write json or openvex output"
 NEW_HELP = OLD_HELP + "\n  --provenance  Verify the build provenance attestations"
+OTP_HELP = NEW_HELP + "\n  --otp         Also audit the OTP applications"
+VERSION_HELP = OTP_HELP + "\n  --otp-version Audit this OTP release (e.g. 29.1.3)"
 
 
-def run(help_text, otp="false", reach="false", provenance="false"):
+def run(help_text, otp="false", reach="false", provenance="false", otp_version=""):
     with tempfile.TemporaryDirectory() as temp:
         env = dict(
             os.environ,
@@ -48,6 +50,7 @@ def run(help_text, otp="false", reach="false", provenance="false"):
             AUDIT_LEVEL="low",
             AUDIT_IGNORES="",
             AUDIT_OTP=otp,
+            AUDIT_OTP_VERSION=otp_version,
             AUDIT_REACHABILITY=reach,
             AUDIT_PROVENANCE=provenance,
             RUNNER_TEMP=temp,
@@ -72,6 +75,19 @@ code, args, _ = run(NEW_HELP)
 check("provenance is off by default", args[0] == "ARGS: audit --level low")
 code, args, _ = run(NEW_HELP, otp="true", reach="true", provenance="true")
 check("all flags together", args[0] == "ARGS: audit --level low --otp --reachability --provenance")
+code, args, _ = run(VERSION_HELP, otp_version="29.1.3")
+check("otp-version passes --otp-version", code == 0 and args[0] == "ARGS: audit --level low --otp-version 29.1.3")
+check("the JSON run keeps --otp-version", "--otp-version 29.1.3 --format json" in args[1])
+code, args, out = run(OTP_HELP, otp_version="29.1.3")
+check("a plugin with --otp but no --otp-version fails before auditing", code == 1 and args == [])
+check("an old plugin names the otp-version pin", "::error::otp-version needs rebar3_audit 0.8" in out and '~> 0.8' in out)
+code, args, _ = run(OTP_HELP)
+check("otp-version is off by default", code == 0 and "--otp-version" not in args[0])
+code, args, _ = run(VERSION_HELP, otp="true", otp_version="OTP-29.1.3", provenance="true")
+check(
+    "otp-version with the other flags",
+    args[0] == "ARGS: audit --level low --otp --otp-version OTP-29.1.3 --provenance",
+)
 code, args, _ = run("no output option here")
 check("no JSON run without --output", len(args) == 1)
 

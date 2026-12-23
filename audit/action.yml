@@ -15,6 +15,10 @@ inputs:
     description: 'Also audit the OTP applications the project runs on (rebar3_audit >= 0.3). Audits the OTP installed by the setup step, so set otp-version to the OTP you ship.'
     required: false
     default: 'false'
+  otp-version:
+    description: 'Audit this OTP release (e.g. "29.1.3") instead of the installed one; implies otp (rebar3_audit >= 0.8). Use it when the OTP you ship, such as the one in your Docker image, differs from the one this job runs. Fails if the installed rebar3_audit has no --otp-version.'
+    required: false
+    default: ''
   reachability:
     description: 'Rule out findings whose vulnerable code nothing references (rebar3_audit >= 0.4). Unreachable findings are reported but do not fail.'
     required: false
@@ -43,6 +47,7 @@ runs:
         AUDIT_LEVEL: ${{ inputs.level }}
         AUDIT_IGNORES: ${{ inputs.ignores }}
         AUDIT_OTP: ${{ inputs.otp }}
+        AUDIT_OTP_VERSION: ${{ inputs.otp-version }}
         AUDIT_REACHABILITY: ${{ inputs.reachability }}
         AUDIT_PROVENANCE: ${{ inputs.provenance }}
         GITHUB_TOKEN: ${{ inputs.token }}
@@ -56,6 +61,14 @@ runs:
         if [ "$AUDIT_OTP" = "true" ]; then args+=(--otp); fi
         if [ "$AUDIT_REACHABILITY" = "true" ]; then args+=(--reachability); fi
         help=$(rebar3 help audit 2>&1 || true)
+        if [ -n "$AUDIT_OTP_VERSION" ]; then
+          if [[ "$help" == *"--otp-version"* ]]; then
+            args+=(--otp-version "$AUDIT_OTP_VERSION")
+          else
+            echo "::error::otp-version needs rebar3_audit 0.8 or later; the installed one has no --otp-version. Pin {rebar3_audit, \"~> 0.8\"} in rebar.config: a loose or missing version resolves against the cached Hex index and can pick an old plugin."
+            exit 1
+          fi
+        fi
         if [ "$AUDIT_PROVENANCE" = "true" ]; then
           if [[ "$help" == *"--provenance"* ]]; then
             args+=(--provenance)
