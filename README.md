@@ -119,6 +119,29 @@ Set `skip-paths` to your own list, or to `''` to run everything on every pull re
 
 `CI OK` arrived in v2.13.0 and the skip in v2.13.1; on v2.13.0 every pull request runs everything.
 
+### Semver check
+
+The release workflow cuts the version from the squash-merged pull request title: `fix:` is a patch, `feat:` a minor and `!` a major, at 0.x too. `enable-semver-check` makes a pull request fail when its title plans a smaller bump than its API change needs, so a removed export cannot ship as a `fix:`.
+
+```yaml
+on:
+  pull_request:
+    # The title is read from the event, so a renamed pull request needs a new run.
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  ci:
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.0
+    with:
+      enable-semver-check: true
+```
+
+The `Semver` job runs [rebar3_semver](https://github.com/Taure/rebar3_semver) on pull requests only. It builds the highest `vX.Y.Z` tag reachable from the pull request, diffs its public API against the pull request's, and runs `rebar3 semver --title "<title>"`. A project with no release tag yet passes. Changes the tool cannot decide are reported and never fail. The job checks out full history to see the tags. Its result counts in `CI OK`, and it is skipped when off or for a docs-only pull request.
+
+The plugin is installed as a rebar3 global plugin, so `rebar.config` needs no change. `semver-plugin-ref` picks the version: a `vX.Y.Z` tag (the default, until rebar3_semver is on Hex), any other git ref of Taure/rebar3_semver, or an exact Hex version `X.Y.Z`. A project whose `rebar.config` declares `rebar3_semver` in `plugins` or `project_plugins` gets its own pin instead.
+
+A re-run of a failed job replays the event it started from, title included. Fix the title and the `edited` trigger above starts a fresh run; without it, push a commit. `edited` also fires when the description changes, which runs the whole pipeline again. The semver check arrived in v2.14.0.
+
 ### Step reference
 
 | Step | Default | Input | Requires |
@@ -134,6 +157,7 @@ Set `skip-paths` to your own list, or to `''` to run everything on every pull re
 | Common Test | off | `enable-ct` | — |
 | ExDoc | off | `enable-ex-doc` | `rebar3_ex_doc` plugin |
 | Audit | off | `enable-audit` | `rebar3_audit` plugin |
+| Semver check (PRs only) | off | `enable-semver-check` | — (installs `rebar3_semver`) |
 | Coverage | off | `enable-coverage` | `covertool` plugin + `{cover_enabled, true}` |
 | SBOM | off | `enable-sbom` | `rebar3_sbom` plugin |
 | SBOM vulnerability scan | off | `enable-sbom-scan` | `rebar3_sbom` plugin + `enable-sbom` |
@@ -1011,6 +1035,8 @@ jobs:
 | `audit-otp-version` | — | Audit this OTP release (e.g. `29.1.3`) instead of the installed one; implies `audit-otp`. Fails if rebar3_audit is older than 0.8 |
 | `audit-reachability` | `false` | Rule out findings whose vulnerable code nothing references; they are reported but do not fail (rebar3_audit >= 0.4) |
 | `audit-provenance` | `false` | Verify the build provenance attestations of Hex dependencies; one that does not verify fails, a dependency without one does not. Fails if rebar3_audit is older than 0.6 |
+| `enable-semver-check` | `false` | Fail a pull request whose title plans a smaller semver bump than its API change needs. See [Semver check](#semver-check) |
+| `semver-plugin-ref` | `v0.1.0` | rebar3_semver to install: a git tag or ref of Taure/rebar3_semver, or an exact Hex version. Ignored when `rebar.config` declares the plugin |
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
 | `enable-sbom` | `false` | Generate CycloneDX SBOM via `rebar3 sbom` |
 | `enable-sbom-scan` | `false` | Scan SBOM for vulnerabilities using Trivy (requires `enable-sbom`) |
