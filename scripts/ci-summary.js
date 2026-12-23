@@ -17,6 +17,18 @@ function severityLabel(sev) {
   return `${icon} ${label}`;
 }
 
+const REACH_LABEL = {
+  reachable: 'Yes',
+  not_reachable: 'No',
+  unknown: 'Unknown',
+  no_data: 'No data',
+};
+
+function reachLabel(reach) {
+  if (!reach) return '';
+  return REACH_LABEL[reach.verdict] || reach.verdict;
+}
+
 function renderAuditSection(auditJson) {
   if (!auditJson || !auditJson.trim()) return null;
 
@@ -31,10 +43,24 @@ function renderAuditSection(auditJson) {
     lines.push('### :shield: Security Audit');
     lines.push(`No vulnerabilities found in ${scanned} dependencies.`);
   } else {
-    lines.push(`### :rotating_light: Security Audit — ${vulns.length} ${vulns.length === 1 ? 'vulnerability' : 'vulnerabilities'} found`);
+    const ruledOut = vulns.filter(v => v.reachability && v.reachability.verdict === 'not_reachable').length;
+    const withReach = vulns.some(v => v.reachability);
+    const title = `${vulns.length} ${vulns.length === 1 ? 'vulnerability' : 'vulnerabilities'} found`;
+    if (ruledOut === vulns.length) {
+      lines.push(`### :shield: Security Audit — ${title}, none reachable`);
+    } else if (ruledOut > 0) {
+      lines.push(`### :rotating_light: Security Audit — ${title}, ${ruledOut} not reachable`);
+    } else {
+      lines.push(`### :rotating_light: Security Audit — ${title}`);
+    }
     lines.push('');
-    lines.push('| Severity | Package | Version | Advisory | Fix |');
-    lines.push('|:---:|---|---|---|---|');
+    if (withReach) {
+      lines.push('| Severity | Package | Version | Advisory | Fix | Reachable |');
+      lines.push('|:---:|---|---|---|---|---|');
+    } else {
+      lines.push('| Severity | Package | Version | Advisory | Fix |');
+      lines.push('|:---:|---|---|---|---|');
+    }
 
     for (const v of vulns) {
       const advisory = v.cve_id
@@ -43,7 +69,9 @@ function renderAuditSection(auditJson) {
       const fix = v.patched_version
         ? `Upgrade to \`${v.patched_version}\``
         : 'No fix available';
-      lines.push(`| ${severityLabel(v.severity)} | **${v.package}** | \`${v.current_version}\` | ${advisory} | ${fix} |`);
+      const pkg = v.ecosystem === 'otp' ? `**${v.package}** (OTP)` : `**${v.package}**`;
+      const row = `| ${severityLabel(v.severity)} | ${pkg} | \`${v.current_version}\` | ${advisory} | ${fix} |`;
+      lines.push(withReach ? `${row} ${reachLabel(v.reachability)} |` : row);
     }
 
     lines.push('');
@@ -54,6 +82,10 @@ function renderAuditSection(auditJson) {
       lines.push(`> ${v.summary}`);
       lines.push(`>`);
       lines.push(`> **Vulnerable range:** \`${v.vulnerable_range}\``);
+      if (v.reachability) {
+        lines.push(`>`);
+        lines.push(`> **Reachability:** ${v.reachability.detail}`);
+      }
       lines.push('');
       lines.push('</details>');
       lines.push('');
