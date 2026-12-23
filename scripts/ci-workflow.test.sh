@@ -151,6 +151,26 @@ check(
     classify["env"]["SKIP_PATHS"] == "${{ inputs.skip-paths }}" and "detect-changes.js" in classify["with"]["script"],
 )
 
+semver = jobs["semver"]
+check(
+    "semver is off by default and runs only on pull requests",
+    inputs["enable-semver-check"]["default"] is False
+    and "inputs.enable-semver-check" in semver["if"]
+    and "github.event_name == 'pull_request'" in semver["if"],
+)
+check("semver checks out full history for the tags", str(checkout(semver).get("fetch-depth")) == "0")
+check_step = step(semver, "Check the PR title against the API change")
+check(
+    "semver passes the PR title through the environment",
+    check_step["env"]["TITLE"] == "${{ github.event.pull_request.title }}"
+    and check_step["run"] == 'rebar3 semver --title "$TITLE"',
+)
+check(
+    "no run step interpolates an expression",
+    not any("${{" in str(s.get("run", "")) for s in semver["steps"]),
+)
+check("semver-plugin-ref defaults to an exact tag", re.fullmatch(r"v\d+\.\d+\.\d+", inputs["semver-plugin-ref"]["default"]) is not None)
+
 steps = [s for job in jobs.values() for s in job.get("steps", [])]
 for path in glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "..", "..", "**", "action.yml"), recursive=True):
     with open(path) as handle:

@@ -190,6 +190,27 @@ on:
         required: false
         default: ''
 
+      enable-semver-check:
+        description: >-
+          On pull requests, run rebar3 semver against the latest vX.Y.Z tag
+          and fail when the PR title (a conventional commit, which the release
+          workflow cuts the version from) plans a smaller bump than the API
+          change needs.
+        type: boolean
+        required: false
+        default: false
+      semver-plugin-ref:
+        # A git tag until rebar3_semver is on Hex. Then the default moves to an
+        # exact version: a loose Hex requirement resolves against the cached
+        # registry index and can pick an old plugin.
+        description: >-
+          rebar3_semver to install: a vX.Y.Z tag or other git ref of
+          Taure/rebar3_semver, or an exact Hex version (X.Y.Z). Ignored when
+          the project's rebar.config already declares rebar3_semver.
+        type: string
+        required: false
+        default: 'v0.1.0'
+
       # ELP (Erlang Language Platform)
       enable-elp-lint:
         description: 'Run ELP lint checks'
@@ -523,6 +544,74 @@ jobs:
       - uses: Taure/erlang-ci/suppressions@v2.13.2
         with:
           base-ref: origin/${{ github.base_ref }}
+
+  semver:
+    name: Semver
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' && inputs.enable-semver-check && github.event_name == 'pull_request' }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 20
+    env:
+      HEX_API_KEY: ${{ secrets.hex-api-key }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+          # The base is the latest vX.Y.Z tag, and only a full-history
+          # checkout fetches tags.
+          fetch-depth: 0
+      - uses: Taure/erlang-ci@v2.13.2
+        with:
+          otp-version: ${{ inputs.otp-version }}
+          rebar3-version: ${{ inputs.rebar3-version }}
+          version-file: ${{ inputs.version-file }}
+          version-type: ${{ inputs.version-type }}
+          ssh-key: ${{ secrets.ssh-key }}
+      - name: Install rebar3_semver
+        env:
+          PLUGIN_REF: ${{ inputs.semver-plugin-ref }}
+        run: |
+          declared=$(erl -noshell -eval '
+            Names = try file:consult("rebar.config") of
+                {ok, Config} ->
+                    [if is_tuple(P) -> element(1, P); true -> P end
+                     || K <- [plugins, project_plugins],
+                        P <- proplists:get_value(K, Config, [])];
+                _ -> []
+            catch _:_ -> []
+            end,
+            io:put_chars(atom_to_list(lists:member(rebar3_semver, Names))),
+            halt().')
+          if [ "$declared" = true ]; then
+            echo "::notice::rebar.config declares rebar3_semver; using that pin, not semver-plugin-ref"
+            exit 0
+          fi
+          if [[ "$PLUGIN_REF" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            source="\"$PLUGIN_REF\""
+          elif [[ "$PLUGIN_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            source="{git, \"https://github.com/Taure/rebar3_semver.git\", {tag, \"$PLUGIN_REF\"}}"
+          elif [[ "$PLUGIN_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            source="{git, \"https://github.com/Taure/rebar3_semver.git\", {ref, \"$PLUGIN_REF\"}}"
+          else
+            echo "::error::semver-plugin-ref must be a git ref or an X.Y.Z Hex version, got: $PLUGIN_REF"
+            exit 1
+          fi
+          # A global plugin leaves the caller's rebar.config alone. Its config
+          # lives in a temporary directory so a self-hosted runner's own global
+          # config is neither read nor changed. The restored ~/.cache/rebar3 can
+          # hold another version of the plugin, which rebar3 would not refetch.
+          config_dir="$RUNNER_TEMP/rebar3-semver"
+          mkdir -p "$config_dir/.config/rebar3"
+          echo "{plugins, [{rebar3_semver, $source}]}." > "$config_dir/.config/rebar3/rebar.config"
+          rm -rf "$HOME/.cache/rebar3/plugins/rebar3_semver"
+          {
+            echo "REBAR_GLOBAL_CONFIG_DIR=$config_dir"
+            echo "REBAR_CACHE_DIR=$HOME/.cache/rebar3"
+          } >> "$GITHUB_ENV"
+      - name: Check the PR title against the API change
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: rebar3 semver --title "$TITLE"
 
   audit:
     name: Audit
@@ -905,6 +994,7 @@ jobs:
       - elp-lint
       - elp-eqwalize
       - suppression-guard
+      - semver
       - audit
       - eunit
       - ct

@@ -122,6 +122,9 @@ jobs:
           otp-version: '28'
       - name: Run drop-branch-deps tests
         run: bash scripts/drop-branch-deps.test.sh
+      # Needs erl to read rebar.config, so it runs after the setup above.
+      - name: Run semver install tests
+        run: bash scripts/semver-install.test.sh
 
   # Test version-file support with auto-detected version-type
   integration-version-file:
