@@ -359,8 +359,13 @@ Outputs: `digest`, the sha256 that was attested, and `attestation-url`.
 
 ```bash
 curl -sO https://repo.hex.pm/tarballs/rebar3_audit-0.5.2.tar
-gh attestation verify rebar3_audit-0.5.2.tar --repo Taure/rebar3_audit
+gh attestation verify rebar3_audit-0.5.2.tar --repo Taure/rebar3_audit \
+  --signer-workflow Taure/erlang-ci/.github/workflows/hex-provenance.yml
 ```
+
+`--signer-workflow` is required. The certificate is issued to this reusable workflow, not to a workflow in the package's repository, so `--repo` alone fails with `verifying with issuer "sigstore.dev"`.
+
+The certificate records the commit of the run that signed it. For an attestation signed right after `hex-publish`, that is the tagged commit. For one signed later from `workflow_dispatch`, it is the commit the run was dispatched from; the tag is in the run's `tag` input, linked from the attestation's run URL.
 
 ### When the rebuild differs
 
