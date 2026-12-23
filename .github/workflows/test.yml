@@ -33,6 +33,8 @@ jobs:
         run: bash scripts/hex-publish-workflow.test.sh
       - name: Run hex-provenance workflow tests
         run: bash scripts/hex-provenance-workflow.test.sh
+      - name: Run audit action tests
+        run: bash scripts/audit-action.test.sh
       - name: Run ci workflow tests
         run: bash scripts/ci-workflow.test.sh
 

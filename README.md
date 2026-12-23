@@ -637,7 +637,7 @@ Individual tools are available as composite actions. Each assumes you've already
 | `Taure/erlang-ci` | Setup: OTP, rebar3, caching |
 | `Taure/erlang-ci/dialyzer` | PLT caching + `rebar3 dialyzer` |
 | `Taure/erlang-ci/elp` | ELP install + lint and/or eqWAlize |
-| `Taure/erlang-ci/audit` | `rebar3 audit`, optionally with `otp` and `reachability`, with JSON output |
+| `Taure/erlang-ci/audit` | `rebar3 audit`, optionally with `otp`, `reachability` and `provenance`, with JSON output |
 | `Taure/erlang-ci/sbom` | CycloneDX SBOM + Trivy vulnerability scan |
 | `Taure/erlang-ci/mutate` | Mutation testing with `rebar3 mutate` |
 
@@ -673,6 +673,7 @@ steps:
       level: high
       otp: 'true'           # also audit OTP itself (rebar3_audit >= 0.3)
       reachability: 'true'  # rule out unreachable findings (rebar3_audit >= 0.4)
+      provenance: 'true'    # verify Hex build attestations (rebar3_audit >= 0.6)
   - uses: Taure/erlang-ci/sbom@v2.0.0
     with:
       scan: 'true'
