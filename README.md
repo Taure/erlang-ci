@@ -891,6 +891,8 @@ jobs:
 | `enable-audit` | `false` | Run `rebar3 audit` (dep vulnerability scanning) |
 | `audit-level` | `low` | Minimum severity to fail on (`critical`, `high`, `medium`, `low`) |
 | `audit-ignores` | — | GHSA IDs to skip (space- or comma-separated). For unpatched advisories that do not apply; document each in SECURITY.md. |
+| `audit-otp` | `false` | Also audit the OTP applications the project runs on (rebar3_audit >= 0.3) |
+| `audit-reachability` | `false` | Rule out findings whose vulnerable code nothing references; they are reported but do not fail (rebar3_audit >= 0.4) |
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
 | `enable-sbom` | `false` | Generate CycloneDX SBOM via `rebar3 sbom` |
 | `enable-sbom-scan` | `false` | Scan SBOM for vulnerabilities using Trivy (requires `enable-sbom`) |
@@ -1068,6 +1070,15 @@ The `audit-ignores` input lists GHSA IDs to skip. Use it sparingly, only for adv
 with:
   enable-audit: true
   audit-ignores: 'GHSA-g2wm-735q-3f56 GHSA-xxxx-yyyy-zzzz'
+```
+
+`audit-otp` also checks the OTP applications the project runs on (erts, ssl, inets and so on) against the erlang/otp security advisories, which Dependabot does not see. It audits the OTP this job installs, so it is only meaningful when that is the OTP you ship. `audit-reachability` rules out findings whose vulnerable code nothing in the project references; they stay in the summary, marked not reachable, and do not fail the job.
+
+```yaml
+with:
+  enable-audit: true
+  audit-otp: true
+  audit-reachability: true
 ```
 
 ### SBOM Scan (`enable-sbom-scan`)
