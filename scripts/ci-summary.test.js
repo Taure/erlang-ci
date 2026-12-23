@@ -54,6 +54,60 @@ describe('renderAuditSection', () => {
   });
 });
 
+describe('renderAuditSection reachability', () => {
+  const base = {
+    ghsa_id: 'GHSA-aaaa-bbbb-cccc',
+    cve_id: 'CVE-2026-1',
+    current_version: '9.7.1',
+    severity: 'high',
+    vulnerable_range: '< 9.8',
+    patched_version: '9.8',
+    summary: 'httpd path traversal',
+    url: 'https://github.com/erlang/otp/security/advisories/GHSA-aaaa-bbbb-cccc'
+  };
+
+  it('marks OTP packages and adds a reachable column', () => {
+    const json = JSON.stringify({
+      vulnerabilities: [
+        { ...base, ecosystem: 'otp', package: 'inets', reachability: { verdict: 'not_reachable', detail: 'Only the inets httpd server runs it.' } },
+        { ...base, ecosystem: 'hex', package: 'cowboy', reachability: { verdict: 'reachable', detail: 'Referenced from src/a.erl:3' } }
+      ],
+      dependencies_scanned: 4
+    });
+    const text = renderAuditSection(json).join('\n');
+    assert.ok(text.includes('2 vulnerabilities found, 1 not reachable'));
+    assert.ok(text.includes(':rotating_light:'));
+    assert.ok(text.includes('| Reachable |'));
+    assert.ok(text.includes('**inets** (OTP)'));
+    assert.ok(text.includes('**cowboy** |'));
+    assert.ok(text.includes('| No |'));
+    assert.ok(text.includes('| Yes |'));
+    assert.ok(text.includes('**Reachability:** Only the inets httpd server runs it.'));
+  });
+
+  it('uses the shield when nothing is reachable', () => {
+    const json = JSON.stringify({
+      vulnerabilities: [
+        { ...base, ecosystem: 'otp', package: 'inets', reachability: { verdict: 'not_reachable', detail: 'x' } }
+      ],
+      dependencies_scanned: 1
+    });
+    const text = renderAuditSection(json).join('\n');
+    assert.ok(text.includes(':shield: Security Audit — 1 vulnerability found, none reachable'));
+    assert.ok(!text.includes(':rotating_light:'));
+  });
+
+  it('keeps the five-column table without reachability', () => {
+    const json = JSON.stringify({
+      vulnerabilities: [{ ...base, ecosystem: 'hex', package: 'cowboy' }],
+      dependencies_scanned: 1
+    });
+    const text = renderAuditSection(json).join('\n');
+    assert.ok(!text.includes('Reachable'));
+    assert.ok(!text.includes('**Reachability:**'));
+  });
+});
+
 describe('renderSbomSection', () => {
   it('returns null for empty input', () => {
     assert.equal(renderSbomSection(''), null);
