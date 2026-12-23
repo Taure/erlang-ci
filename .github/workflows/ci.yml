@@ -296,7 +296,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: Taure/erlang-ci
-          ref: v2.13.0
+          ref: v2.13.2
           path: .erlang-ci
           sparse-checkout: scripts
           persist-credentials: false
@@ -331,7 +331,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         id: setup
         with:
           otp-version: ${{ inputs.otp-version }}
@@ -415,7 +415,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -435,14 +435,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/dialyzer@v2.13.0
+      - uses: Taure/erlang-ci/dialyzer@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
 
@@ -459,14 +459,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.13.0
+      - uses: Taure/erlang-ci/elp@v2.13.2
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -491,14 +491,14 @@ jobs:
           # falsy in a GitHub expression, so the unquoted form left the clone
           # shallow and `base...HEAD` failed with "no merge base".
           fetch-depth: ${{ inputs.elp-eqwalize-scope == 'diff' && '0' || '1' }}
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.13.0
+      - uses: Taure/erlang-ci/elp@v2.13.2
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -520,7 +520,7 @@ jobs:
           # exists. A separate `git fetch` here has no credentials left and
           # fails on a private repository.
           fetch-depth: 0
-      - uses: Taure/erlang-ci/suppressions@v2.13.0
+      - uses: Taure/erlang-ci/suppressions@v2.13.2
         with:
           base-ref: origin/${{ github.base_ref }}
 
@@ -539,14 +539,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/audit@v2.13.0
+      - uses: Taure/erlang-ci/audit@v2.13.2
         id: audit
         with:
           level: ${{ inputs.audit-level }}
@@ -576,7 +576,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -628,7 +628,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -679,7 +679,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -758,14 +758,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/sbom@v2.13.0
+      - uses: Taure/erlang-ci/sbom@v2.13.2
         id: sbom
         with:
           scan: ${{ inputs.enable-sbom-scan && 'true' || 'false' }}
@@ -799,7 +799,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.0
+      - uses: Taure/erlang-ci@v2.13.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -816,7 +816,7 @@ jobs:
         env:
           PRE_TEST_COMMAND: ${{ inputs.pre-test-command }}
         run: eval "$PRE_TEST_COMMAND"
-      - uses: Taure/erlang-ci/mutate@v2.13.0
+      - uses: Taure/erlang-ci/mutate@v2.13.2
         id: mutate
         with:
           min-score: ${{ inputs.mutate-min-score }}
@@ -836,7 +836,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: Taure/erlang-ci
-          ref: v2.13.0
+          ref: v2.13.2
           sparse-checkout: scripts
           persist-credentials: false
       - name: Post summary comment
