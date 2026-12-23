@@ -702,6 +702,8 @@ steps:
       mode: both
 ```
 
+The ELP gate fails closed. eqWAlize passes only when elp exits 0, reports how many modules it processed, and at least one of them is a source file in the repo; a project elp cannot load fails the job instead of reporting zero errors. Set `allow-empty: 'true'` only for a repo with no Erlang to check. Lint fails when elp exits non-zero without diagnostics or prints output that is not diagnostic JSON.
+
 **Example: audit + SBOM scan**
 
 ```yaml
