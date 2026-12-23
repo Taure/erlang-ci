@@ -75,6 +75,48 @@ Steps are automatically scoped to where they provide value. No configuration nee
 | SBOM artifact upload | — | Yes | Persist for releases |
 | Dependency submission | — | Yes | Update GitHub dep graph |
 
+### Required status check
+
+Every run ends in a `CI OK` job that waits for every other job. It fails if any of them failed or was cancelled and passes if they succeeded or were skipped. Require that one check in a branch ruleset instead of the per-job names, which change with `otp-matrix` and shard counts and never report when a job is skipped.
+
+With the caller's job id `ci`, the check is `ci / CI OK`:
+
+```sh
+gh api -X POST repos/OWNER/REPO/rulesets --input - <<'JSON'
+{
+  "name": "Require CI",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "rules": [{
+    "type": "required_status_checks",
+    "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [{ "context": "ci / CI OK", "integration_id": 15368 }]
+    }
+  }]
+}
+JSON
+```
+
+`15368` is the GitHub Actions app. In the ruleset UI, add the check `ci / CI OK` and pick GitHub Actions as its source. The prefix is the caller's job `name:` if it sets one, else its job id.
+
+### Docs-only pull requests
+
+A pull request that changes only paths matching `skip-paths` (by default `docs/**`, `**.md`, `guides/**`, `LICENSE` and `.gitignore`) skips every job, and `CI OK` passes. Pushes and every other event run everything.
+
+Do not filter pull requests with `paths-ignore` in the caller as well: a workflow that never starts never reports `CI OK`, so a required check waits forever. Filtering pushes is fine:
+
+```yaml
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md', 'guides/**', 'LICENSE', '.gitignore']
+  pull_request:
+```
+
+Set `skip-paths` to your own list, or to `''` to run everything on every pull request.
+
 ### Step reference
 
 | Step | Default | Input | Requires |
@@ -942,6 +984,12 @@ jobs:
 |-------|---------|-------------|
 | `runner` | `ubuntu-24.04` | Runner label for every job. See [Self-hosted runner](#self-hosted-runner-private-repositories) |
 
+### Docs-only skip
+
+| Input | Default | Description |
+|-------|---------|-------------|
+| `skip-paths` | `docs/** **.md guides/** LICENSE .gitignore` | Whitespace-separated globs. A pull request that changes only matching paths skips every job but `CI OK`. `*` stays within a directory, `**` crosses them. `''` runs everything. See [Docs-only pull requests](#docs-only-pull-requests) |
+
 ### Steps
 
 | Input | Default | Description |
@@ -1180,6 +1228,11 @@ When both audit and SBOM scan are enabled, both sections appear in the same PR c
 
 > ### 🟡 Mutation Testing — 75.0%
 > 20 mutants tested. 15 killed, 4 survived, 1 timed out.
+
+**No mutable lines changed (diff mode):**
+
+> ### ⚪ Mutation Testing — no changed lines
+> Nothing to mutate.
 
 The badge color reflects mutation score: green (80%+), yellow (60%+), orange (40%+), red (below 40%).
 

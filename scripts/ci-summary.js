@@ -205,6 +205,12 @@ function renderMutateSection(mutateJson) {
   let data;
   try { data = JSON.parse(mutateJson); } catch { return null; }
 
+  // Diff mode on a pull request that changes no mutable line reports a score
+  // of 0 from 0 mutants. That is not a failing score.
+  if (data.total === 0) {
+    return ['### :white_circle: Mutation Testing — no changed lines', 'Nothing to mutate.'];
+  }
+
   const score = data.score;
   if (score === undefined || score === null) return null;
 
