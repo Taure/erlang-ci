@@ -19,6 +19,10 @@ inputs:
     description: 'Rule out findings whose vulnerable code nothing references (rebar3_audit >= 0.4). Unreachable findings are reported but do not fail.'
     required: false
     default: 'false'
+  provenance:
+    description: 'Verify the build provenance attestations of Hex dependencies (rebar3_audit >= 0.6). An attestation that does not verify fails; a dependency without one does not.'
+    required: false
+    default: 'false'
   token:
     description: 'GitHub token used to authenticate advisory API requests. Without it the GitHub advisories API is limited to 60 requests/hour per IP, which rate-limits the audit. Defaults to the automatic workflow token.'
     required: false
@@ -26,7 +30,7 @@ inputs:
 
 outputs:
   json:
-    description: 'JSON audit result {vulnerabilities: [...], dependencies_scanned: N}. Empty when the installed rebar3_audit predates --output (0.4).'
+    description: 'JSON audit result {vulnerabilities: [...], dependencies_scanned: N}, plus provenance: [...] with the provenance input. Empty when the installed rebar3_audit predates --output (0.4).'
     value: ${{ steps.audit.outputs.json }}
 
 runs:
@@ -40,6 +44,7 @@ runs:
         AUDIT_IGNORES: ${{ inputs.ignores }}
         AUDIT_OTP: ${{ inputs.otp }}
         AUDIT_REACHABILITY: ${{ inputs.reachability }}
+        AUDIT_PROVENANCE: ${{ inputs.provenance }}
         GITHUB_TOKEN: ${{ inputs.token }}
       run: |
         args=(--level "$AUDIT_LEVEL")
@@ -50,6 +55,14 @@ runs:
         fi
         if [ "$AUDIT_OTP" = "true" ]; then args+=(--otp); fi
         if [ "$AUDIT_REACHABILITY" = "true" ]; then args+=(--reachability); fi
+        help=$(rebar3 help audit 2>&1 || true)
+        if [ "$AUDIT_PROVENANCE" = "true" ]; then
+          if [[ "$help" == *"--provenance"* ]]; then
+            args+=(--provenance)
+          else
+            echo "::warning::provenance needs rebar3_audit 0.6 or later; the installed one has no --provenance. Skipping it."
+          fi
+        fi
         set +e
         timeout "${AUDIT_TIMEOUT:-300}" rebar3 audit "${args[@]}"
         status=$?
@@ -60,7 +73,6 @@ runs:
         fi
         # The PR summary needs JSON. Parsing it out of rebar3's stdout was
         # fragile, so it is written with --output, which older plugins lack.
-        help=$(rebar3 help audit 2>&1 || true)
         if [[ "$help" == *"--output"* ]]; then
           json_file="$RUNNER_TEMP/rebar3-audit.json"
           timeout "${AUDIT_TIMEOUT:-300}" rebar3 audit "${args[@]}" --format json --output "$json_file" >/dev/null 2>&1 || true
