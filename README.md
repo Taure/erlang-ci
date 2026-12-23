@@ -315,6 +315,63 @@ Run it from the default branch. The environment's branch rule refuses any other 
 | `is staged on hex.pm and is not in the registry` | Staged publishing is on. Approve the release on hex.pm, or turn the setting off |
 | Publishing fails because the package does not exist | The first release has to be published by hand |
 
+## Hex provenance
+
+`hex-provenance.yml` signs a [SLSA build provenance](https://slsa.dev/provenance) attestation for a Hex release, so anyone holding the tarball can check that it was built from a tag of your repository by your CI. It rebuilds the package tarball from the tag and attests it only when its sha256 equals the checksum hex.pm serves for that release. That checksum is the one `rebar.lock` records, so a lock file entry can be traced back to a commit.
+
+The rebuild works because Hex tarballs are reproducible: a tarball holds source and metadata, not compiled code, so the same commit and the same `rebar3_hex` give the same bytes. The job never signs a tarball it did not rebuild, and never signs one that differs from what Hex serves.
+
+It is opt-in and separate from `hex-publish.yml`, so callers of that workflow do not have to grant `attestations: write`.
+
+```yaml
+  hex-provenance:
+    needs: [release, hex-publish]
+    if: needs.release.outputs.released == 'true'
+    uses: Taure/erlang-ci/.github/workflows/hex-provenance.yml@v2.9.0
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+```
+
+To attest releases that already exist, call it from a `workflow_dispatch` run with each tag. It needs no Hex credentials.
+
+What the job does:
+
+1. Fails unless the run was triggered by `push`, `workflow_dispatch` or `release`, or if the tag is not on the default branch.
+2. Installs OTP and rebar3 from `.tool-versions` (or the inputs) without restoring any cache.
+3. Reads the release from the hex.pm API, waiting up to a minute for a release that was just published. Fails if it is not there, or if Hex recorded that it was published by a workflow in another repository.
+4. Runs `rebar3 hex build package` and fails unless the tarball's sha256 equals the Hex checksum.
+5. Attests the tarball with [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance). For a public repository the signature is logged in the public Sigstore transparency log.
+
+| Input | Default | Description |
+|-------|---------|-------------|
+| `tag` | required | Existing `vX.Y.Z` tag whose Hex release to attest |
+| `otp-version` | | OTP version. Empty reads `.tool-versions`, or installs 29 when there is none |
+| `rebar3-version` | `3` | Rebar3 version. Ignored when a version file is used |
+| `version-file` | | Version file to read instead of `.tool-versions` |
+
+Outputs: `digest`, the sha256 that was attested, and `attestation-url`.
+
+### Verifying a release
+
+```bash
+curl -sO https://repo.hex.pm/tarballs/rebar3_audit-0.5.2.tar
+gh attestation verify rebar3_audit-0.5.2.tar --repo Taure/rebar3_audit
+```
+
+### When the rebuild differs
+
+| Cause | Fix |
+|-------|-----|
+| `rebar3_hex` resolved to a version that writes different metadata than the one that published | Pin `rebar3_hex` in `project_plugins` to the version the release was published with |
+| A file in the package is generated or ignored by git, so the checkout does not have it | Commit it, or build it in the project's `pre_hooks` |
+| The release was published by hand from a working tree that differed from the tag | Nothing to attest. The next release from CI will match |
+
+Private repositories need a GitHub plan that supports artifact attestations.
+
 ## Examples
 
 ### Simple library
@@ -1158,6 +1215,7 @@ with:
 - No floating major tags (`@v1`, `@v2`) — pin to exact semver versions
 - All third-party action references are SHA-pinned
 - `hex-publish.yml` takes no secrets, restores no cache and requests `contents: read` and `id-token: write` only
+- `hex-provenance.yml` takes no secrets, restores no cache, requests `contents: read`, `id-token: write` and `attestations: write` only, and signs nothing it did not rebuild byte for byte
 - Workflows are scanned by [zizmor](https://docs.zizmor.sh/) and [actionlint](https://github.com/rhysd/actionlint) on every PR
 
 ## License
