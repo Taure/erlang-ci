@@ -117,6 +117,8 @@ on:
 
 Set `skip-paths` to your own list, or to `''` to run everything on every pull request.
 
+`CI OK` arrived in v2.13.0 and the skip in v2.13.1; on v2.13.0 every pull request runs everything.
+
 ### Step reference
 
 | Step | Default | Input | Requires |
