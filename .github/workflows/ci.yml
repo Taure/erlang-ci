@@ -549,6 +549,11 @@ jobs:
     name: Semver
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' && inputs.enable-semver-check && github.event_name == 'pull_request' }}
+    # pull-requests: read lets the job read the current title of a pull
+    # request in a private repository.
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ${{ inputs.runner }}
     timeout-minutes: 20
     env:
@@ -610,8 +615,18 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Check the PR title against the API change
         env:
-          TITLE: ${{ github.event.pull_request.title }}
-        run: rebar3 semver --title "$TITLE"
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # A re-run replays the event it started from, title included, so a
+          # renamed pull request is only seen by asking the API.
+          if ! title=$(gh api "repos/$REPO/pulls/$NUMBER" --jq .title) || [ -z "$title" ]; then
+            echo "::warning::Could not read the current pull request title, so the check uses the title this run started with. In a private repository, grant pull-requests: read to the job that calls ci.yml."
+            title=$EVENT_TITLE
+          fi
+          rebar3 semver --title "$title"
 
   audit:
     name: Audit
