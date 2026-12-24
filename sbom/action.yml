@@ -38,13 +38,13 @@ outputs:
 runs:
   using: 'composite'
   steps:
-    # Trivy cannot read CycloneDX XML, so the scan uses the JSON form. bom.xml
-    # stays the uploaded artifact.
+    # Trivy cannot read CycloneDX XML and rebar3_sbom from Hex writes nothing
+    # else, so the scan uses a JSON copy. bom.xml stays the uploaded artifact.
     - name: Generate SBOM
       shell: bash
       run: |
         rebar3 sbom --output bom.xml --force
-        rebar3 sbom --format json --output bom.json --force
+        python3 -I "${{ github.action_path }}/../scripts/sbom-to-json.py" bom.xml bom.json
 
     - name: Generate .trivyignore from OTP advisories
       if: ${{ inputs.scan == 'true' && inputs.trivyignore == 'true' && inputs.github-token != '' }}

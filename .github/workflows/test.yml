@@ -226,7 +226,7 @@ jobs:
         run: |
           rebar3 sbom --output bom.xml --force
           test -f bom.xml || { echo "bom.xml not generated"; exit 1; }
-          rebar3 sbom --format json --output bom.json --force
+          python3 -I ../../scripts/sbom-to-json.py bom.xml bom.json
           jq -e '.bomFormat == "CycloneDX"' bom.json > /dev/null || { echo "bom.json is not CycloneDX JSON"; exit 1; }
 
       # --- Documentation (mirrors ci.yml ex-doc job) ---
