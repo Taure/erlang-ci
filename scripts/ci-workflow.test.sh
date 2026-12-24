@@ -248,7 +248,40 @@ check(
     "no run step interpolates an expression",
     not any("${{" in str(s.get("run", "")) for s in semver["steps"]),
 )
-check("semver-plugin-ref defaults to an exact tag", re.fullmatch(r"v\d+\.\d+\.\d+", inputs["semver-plugin-ref"]["default"]) is not None)
+check("semver-plugin-ref defaults to an exact Hex version", re.fullmatch(r"\d+\.\d+\.\d+", inputs["semver-plugin-ref"]["default"]) is not None)
+
+names = [s.get("name") for s in semver["steps"]]
+load_step = step(semver, "Load rebar3_semver")
+check(
+    "semver loads the plugin after installing it and before the title check",
+    names.index("Install rebar3_semver") < names.index("Load rebar3_semver") < names.index("Check the PR title against the API change"),
+)
+
+
+def load_check(rebar3_code):
+    with tempfile.TemporaryDirectory() as temp:
+        bin_dir = os.path.join(temp, "bin")
+        os.makedirs(bin_dir)
+        rebar3_args = os.path.join(temp, "rebar3_args")
+        path = os.path.join(bin_dir, "rebar3")
+        with open(path, "w") as handle:
+            handle.write('#!/bin/sh\nprintf "%%s\\n" "$@" > "%s"\nexit %d\n' % (rebar3_args, rebar3_code))
+        os.chmod(path, 0o755)
+        env = {"PATH": bin_dir, "PLUGIN_REF": "9.9.9"}
+        result = subprocess.run(
+            ["/bin/bash", "-eo", "pipefail", "-c", load_step["run"]], cwd=temp, env=env, capture_output=True, text=True
+        )
+        args = open(rebar3_args).read().splitlines() if os.path.exists(rebar3_args) else None
+        return {"code": result.returncode, "out": result.stdout, "rebar3": args}
+
+
+r = load_check(0)
+check("the load step asks rebar3 for the semver task", r["code"] == 0 and r["rebar3"] == ["help", "semver"])
+check("the load step is silent when the plugin loads", "::error::" not in r["out"])
+r = load_check(1)
+check("the load step fails when rebar3 cannot load the plugin", r["code"] == 1)
+check("the load step names the ref it could not load", "::error::" in r["out"] and "9.9.9" in r["out"])
+check("the load step reads the ref from the environment", load_step["env"] == {"PLUGIN_REF": "${{ inputs.semver-plugin-ref }}"})
 
 steps = [s for job in jobs.values() for s in job.get("steps", [])]
 for path in glob.glob(os.path.join(os.path.dirname(sys.argv[1]), "..", "..", "**", "action.yml"), recursive=True):

@@ -51,7 +51,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | `audit-reachability` | `false` | Rule out findings whose vulnerable code nothing references; they are reported but do not fail (rebar3_audit >= 0.4) |
 | `audit-provenance` | `false` | Verify the build provenance attestations of Hex dependencies; one that does not verify fails, a dependency without one does not. Fails if rebar3_audit is older than 0.6 |
 | `enable-semver-check` | `false` | Fail a pull request whose title plans a smaller semver bump than its API change needs. See [Semver check](pipeline.md#semver-check) |
-| `semver-plugin-ref` | `v0.1.0` | rebar3_semver to install: a git tag or ref of Taure/rebar3_semver, or an exact Hex version. Ignored when `rebar.config` declares the plugin |
+| `semver-plugin-ref` | `0.1.0` | rebar3_semver to install: an exact Hex version, or a git tag or ref of Taure/rebar3_semver. Ignored when `rebar.config` declares the plugin |
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
 | `enable-sbom` | `false` | Generate CycloneDX SBOM via `rebar3 sbom` |
 | `enable-sbom-scan` | `false` | Scan SBOM for vulnerabilities using Trivy (requires `enable-sbom`) |

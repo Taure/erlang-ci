@@ -231,16 +231,17 @@ on:
         required: false
         default: false
       semver-plugin-ref:
-        # A git tag until rebar3_semver is on Hex. Then the default moves to an
-        # exact version: a loose Hex requirement resolves against the cached
-        # registry index and can pick an old plugin.
+        # An exact Hex version, never a loose requirement: rebar3 resolves a
+        # requirement against the restored registry index and can pick an old
+        # plugin, while an exact version the index lacks makes it refetch the
+        # package's registry entry.
         description: >-
-          rebar3_semver to install: a vX.Y.Z tag or other git ref of
-          Taure/rebar3_semver, or an exact Hex version (X.Y.Z). Ignored when
-          the project's rebar.config already declares rebar3_semver.
+          rebar3_semver to install: an exact Hex version (X.Y.Z), or a vX.Y.Z
+          tag or other git ref of Taure/rebar3_semver. Ignored when the
+          project's rebar.config already declares rebar3_semver.
         type: string
         required: false
-        default: 'v0.1.0'
+        default: '0.1.0'
 
       # ELP (Erlang Language Platform)
       enable-elp-lint:
@@ -740,6 +741,16 @@ jobs:
             echo "REBAR_GLOBAL_CONFIG_DIR=$config_dir"
             echo "REBAR_CACHE_DIR=$HOME/.cache/rebar3"
           } >> "$GITHUB_ENV"
+      # A plugin rebar3 cannot fetch is only a warning, and `rebar3 semver`
+      # would then fail with "Command semver not found".
+      - name: Load rebar3_semver
+        env:
+          PLUGIN_REF: ${{ inputs.semver-plugin-ref }}
+        run: |
+          if ! rebar3 help semver; then
+            echo "::error::rebar3 could not load rebar3_semver. Check that semver-plugin-ref ($PLUGIN_REF), or the pin in rebar.config, names a version on hex.pm or a ref of Taure/rebar3_semver. Re-run with DEBUG=1 to see the fetch error."
+            exit 1
+          fi
       - name: Check the PR title against the API change
         env:
           GH_TOKEN: ${{ github.token }}
