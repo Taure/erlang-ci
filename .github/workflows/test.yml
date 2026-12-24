@@ -266,7 +266,7 @@ jobs:
         run: rebar3 proctor doctest
       - name: Doc examples with the installed proctor
         env:
-          PLUGIN_REF: '0.11.1'
+          PLUGIN_REF: '0.11.2'
         run: |
           project="$RUNNER_TEMP/global"
           cp -r test/fixtures "$project"
@@ -286,7 +286,7 @@ jobs:
           export REBAR_GLOBAL_CONFIG_DIR="$RUNNER_TEMP/rebar3-proctor"
           test -f "$REBAR_GLOBAL_CONFIG_DIR/.config/rebar3/rebar.config"
           rebar3 proctor doctest 2>&1 | tee "$RUNNER_TEMP/doctest.log"
-          grep -q '1 passed' "$RUNNER_TEMP/doctest.log"
+          grep -q '2 passed' "$RUNNER_TEMP/doctest.log"
 
   ci:
     name: ci

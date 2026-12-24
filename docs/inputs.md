@@ -38,7 +38,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | `enable-ex-doc` | `false` | Run `rebar3 ex_doc` |
 | `ex-doc-warnings-as-errors` | `true` | Fail when `rebar3 ex_doc` prints a warning, such as a reference to a removed function. See [Documentation checks](pipeline.md#documentation-checks) |
 | `enable-doctest` | `true` | Run the shell sessions in `-moduledoc`/`-doc` text and the Markdown docs with `rebar3 proctor doctest`. OTP 29 or later; older OTP skips with a notice |
-| `proctor-plugin-ref` | `0.11.1` | proctor to install for `enable-doctest`: an exact Hex version, or a git tag or ref of Taure/proctor. Ignored when `rebar.config` declares proctor as a plugin |
+| `proctor-plugin-ref` | `0.11.2` | proctor to install for `enable-doctest`: an exact Hex version, or a git tag or ref of Taure/proctor. Ignored when `rebar.config` declares proctor as a plugin |
 | `enable-lint` | `false` | Run `rebar3 lint` (requires the `rebar3_lint` plugin) |
 | `enable-hank` | `false` | Run `rebar3 hank` (requires the `rebar3_hank` plugin) |
 | `enable-sheldon` | `false` | Run `rebar3 spellcheck` (requires the `rebar3_sheldon` plugin) |
