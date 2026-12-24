@@ -17,7 +17,7 @@
 set -euo pipefail
 
 strip() {
-    sed 's/\x1b\[[0-9;]*m//g; s/\r$//' "$1"
+    sed 's/\x1b\[[0-9;]*m//g; s/\r$//' "$@"
 }
 
 # JSON diagnostic lines of an elp run, one compact object per line. Fails on a
@@ -27,14 +27,16 @@ diagnostics() {
     strip "$out" | { grep '^[[:space:]]*{' || true; } | jq -c .
 }
 
-# The N of eqwalize-all --stats' "N modules processed", or nothing.
+# The N of eqwalize-all --stats' "N modules processed", or nothing. elp
+# 2026-10-14 prints the stats on stderr, earlier releases on stdout, so callers
+# pass both.
 processed_count() {
-    strip "$1" | sed -n 's/^[[:space:]]*\([0-9][0-9]*\) modules\{0,1\} processed[[:space:]]*$/\1/p' | tail -1
+    strip "$@" | sed -n 's/^[[:space:]]*\([0-9][0-9]*\) modules\{0,1\} processed[[:space:]]*$/\1/p' | tail -1
 }
 
 # Module names --list-modules printed, one per line.
 listed_modules() {
-    strip "$1" | awk '
+    strip "$@" | awk '
         /^-+start of modules-+$/ { on = 1; next }
         /modules? processed/ { on = 0 }
         on && NF == 1 { print $1 }
@@ -74,14 +76,14 @@ check_eqwalize() {
         return 1
     fi
     local processed
-    processed=$(processed_count "$out")
+    processed=$(processed_count "$out" "$err")
     if [ -z "$processed" ]; then
         stderr_tail "$err"
         fail "elp eqwalize-all printed no \"modules processed\" line, so there is no evidence it analysed anything."
         return 1
     fi
     local ours listed
-    listed=$(listed_modules "$out" | sort -u)
+    listed=$(listed_modules "$out" "$err" | sort -u)
     ours=$(comm -12 <(printf '%s\n' "$listed" | sed '/^$/d') <(project_modules "$root") | sed '/^$/d' | wc -l | tr -d ' ')
     echo "elp eqWAlized $processed module(s), $ours of them from this repo."
     if [ "$ours" -eq 0 ]; then
