@@ -76,7 +76,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
       enable-ct: true
@@ -91,7 +91,7 @@ jobs:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
       enable-ct: true
@@ -127,7 +127,7 @@ For projects with private rebar3 deps (`{dep, {git, "git@github.com:org/repo.git
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     secrets:
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
     with:
@@ -139,7 +139,7 @@ The composite action accepts `ssh-key` as an input:
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Taure/erlang-ci@v2.14.5
+  - uses: Taure/erlang-ci@v2.14.6
     with:
       otp-version: '29'
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
@@ -151,7 +151,7 @@ For private Hex packages, pass `hex-api-key`:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     secrets:
       hex-api-key: ${{ secrets.HEX_API_KEY }}
     with:
@@ -163,7 +163,7 @@ Both secrets can be combined:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     secrets:
       ssh-key: ${{ secrets.PRIVATE_DEPS_SSH_KEY }}
       hex-api-key: ${{ secrets.HEX_API_KEY }}
