@@ -38,9 +38,13 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    # Trivy cannot read CycloneDX XML, so the scan uses the JSON form. bom.xml
+    # stays the uploaded artifact.
     - name: Generate SBOM
       shell: bash
-      run: rebar3 sbom --output bom.xml --force
+      run: |
+        rebar3 sbom --output bom.xml --force
+        rebar3 sbom --format json --output bom.json --force
 
     - name: Generate .trivyignore from OTP advisories
       if: ${{ inputs.scan == 'true' && inputs.trivyignore == 'true' && inputs.github-token != '' }}
@@ -67,7 +71,7 @@ runs:
       uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # master
       with:
         scan-type: sbom
-        scan-ref: bom.xml
+        scan-ref: bom.json
         format: json
         output: trivy-results.json
         severity: ${{ inputs.severity }}
@@ -78,7 +82,12 @@ runs:
       id: scan-extract
       shell: bash
       run: |
-        if [ ! -f trivy-results.json ]; then exit 0; fi
+        # Trivy exits 1 both on findings and on a fatal error. Only a report
+        # tells them apart; without one the SBOM was not scanned.
+        if ! jq -e 'has("SchemaVersion")' trivy-results.json > /dev/null 2>&1; then
+          echo "::error::Trivy wrote no scan report, so the SBOM was not scanned. See the scan step's log."
+          exit 1
+        fi
 
         # Build list of ignored CVE IDs from .trivyignore
         ignored_ids=""
