@@ -266,7 +266,7 @@ jobs:
         run: rebar3 proctor doctest
       - name: Doc examples with the installed proctor
         env:
-          PLUGIN_REF: '0.11.2'
+          PLUGIN_REF: '0.11.4'
         run: |
           project="$RUNNER_TEMP/global"
           cp -r test/fixtures "$project"

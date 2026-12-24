@@ -131,7 +131,7 @@ on:
           project's rebar.config already declares proctor as a plugin.
         type: string
         required: false
-        default: '0.11.2'
+        default: '0.11.4'
       enable-audit:
         description: 'Run rebar3 audit (requires rebar3_audit plugin)'
         type: boolean
