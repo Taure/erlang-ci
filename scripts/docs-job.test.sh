@@ -79,7 +79,7 @@ def run(script, env=None, fakes=None, rebar_config="{erl_opts, [debug_info]}.\n"
 print("=== docs job: inputs ===")
 check("ex-doc-warnings-as-errors defaults to true", inputs["ex-doc-warnings-as-errors"]["default"] is True)
 check("enable-doctest defaults to true", inputs["enable-doctest"]["default"] is True)
-check("proctor-plugin-ref defaults to a Hex version that reads binary extras", inputs["proctor-plugin-ref"]["default"] == "0.11.2")
+check("proctor-plugin-ref defaults to a Hex version that reads past inline HTML", inputs["proctor-plugin-ref"]["default"] == "0.11.4")
 
 print("=== docs job: ex_doc ===")
 ex_doc = step("ex_doc")["run"]
