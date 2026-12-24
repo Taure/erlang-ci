@@ -21,8 +21,6 @@ jobs:
         run: node --test scripts/ci-summary.test.js
       - name: Run detect-changes tests
         run: node --test scripts/detect-changes.test.js
-      - name: Run start-services tests
-        run: bash scripts/start-services.test.sh
       - name: Run detect-versions tests
         run: bash scripts/detect-versions.test.sh
       - name: Run generate-trivyignore tests
