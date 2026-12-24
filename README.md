@@ -84,14 +84,15 @@ jobs:
 | `otp-matrix` | | JSON array of OTP versions for eunit and ct, e.g. `'["28","29"]'` |
 | `enable-fmt`, `enable-xref`, `enable-dialyzer`, `enable-eunit` | `true` | The default steps |
 | `enable-ct` | `false` | Run `rebar3 ct` |
-| `extra-services-compose` | | `docker-compose.yml` to start before eunit, ct and mutate |
+| `extra-services-compose` | | `docker-compose.yml` to start before eunit, ct, mutate and the doc examples |
 | `pre-test-command` | | Shell command to run before tests, e.g. migrations |
 | `enable-elp-lint`, `enable-elp-eqwalize` | `false` | ELP lint and eqWAlizer |
 | `enable-audit` | `false` | `rebar3 audit`, with `audit-otp`, `audit-reachability` and `audit-provenance` |
 | `enable-sbom`, `enable-sbom-scan` | `false` | CycloneDX SBOM, scanned with Trivy |
 | `enable-mutate` | `false` | `rebar3 mutate`, with `mutate-diff` and `mutate-min-score` |
 | `enable-coverage` | `false` | Coverage through covertool, in the PR comment |
-| `enable-ex-doc` | `false` | `rebar3 ex_doc` |
+| `enable-ex-doc` | `false` | `rebar3 ex_doc`; its warnings fail the job (`ex-doc-warnings-as-errors`) |
+| `enable-doctest` | `true` | Run the examples in the docs with `rebar3 proctor doctest` (OTP 29) |
 | `enable-semver-check` | `false` | Fail a PR whose title plans a smaller bump than its API change |
 | `enable-dependency-submission` | `false` | Feed `rebar.lock` to the GitHub dependency graph |
 | `eunit-shards`, `ct-shards` | `1` | Split tests across parallel jobs with proctor |

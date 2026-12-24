@@ -109,6 +109,29 @@ on:
         type: boolean
         required: false
         default: false
+      ex-doc-warnings-as-errors:
+        description: >-
+          Fail the Documentation job when rebar3 ex_doc prints a warning, such
+          as a reference to a function that was renamed or removed.
+        type: boolean
+        required: false
+        default: true
+      enable-doctest:
+        description: >-
+          Run the shell sessions in -moduledoc/-doc text and in the Markdown
+          docs with rebar3 proctor doctest, so an example that no longer
+          matches the code fails. Needs OTP 29; older OTP skips with a notice.
+        type: boolean
+        required: false
+        default: true
+      proctor-plugin-ref:
+        description: >-
+          proctor to install for enable-doctest: an exact Hex version (X.Y.Z),
+          or a vX.Y.Z tag or other git ref of Taure/proctor. Ignored when the
+          project's rebar.config already declares proctor as a plugin.
+        type: string
+        required: false
+        default: '0.11.1'
       enable-audit:
         description: 'Run rebar3 audit (requires rebar3_audit plugin)'
         type: boolean
@@ -385,7 +408,6 @@ jobs:
             const checks = [];
             const inputs = ${{ toJSON(inputs) }};
             const isPR = '${{ github.event_name }}' === 'pull_request';
-            const isPush = '${{ github.event_name }}' === 'push';
 
             // PR-only checks (already validated before merge)
             const prOnly = [
@@ -396,16 +418,8 @@ jobs:
               { name: 'Sheldon',       command: 'spellcheck',   key: 'enable-sheldon' },
             ];
 
-            // PR and main: a doc build that fails only after merge leaves main red
-            const always = [
-              { name: 'Documentation', command: 'ex_doc',       key: 'enable-ex-doc' },
-            ];
-
             for (const c of prOnly) {
               if (inputs[c.key] && isPR) checks.push(c);
-            }
-            for (const c of always) {
-              if (inputs[c.key] && (isPR || isPush)) checks.push(c);
             }
             core.setOutput('has-checks', checks.length > 0 ? 'true' : 'false');
 
@@ -444,6 +458,105 @@ jobs:
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
       - run: rebar3 ${{ matrix.command }}
+
+  docs:
+    name: Documentation
+    # Runs on a docs-only pull request as well: that is where a broken example
+    # or link comes in. On main too, so a doc build that fails only after a
+    # merge is seen.
+    needs: changes
+    if: ${{ (inputs.enable-ex-doc || inputs.enable-doctest) && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    runs-on: ${{ inputs.runner }}
+    env:
+      HEX_API_KEY: ${{ secrets.hex-api-key }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: Taure/erlang-ci@v2.14.4
+        with:
+          otp-version: ${{ inputs.otp-version }}
+          rebar3-version: ${{ inputs.rebar3-version }}
+          version-file: ${{ inputs.version-file }}
+          version-type: ${{ inputs.version-type }}
+          ssh-key: ${{ secrets.ssh-key }}
+      - name: Start extra services
+        if: ${{ inputs.enable-doctest && inputs.extra-services-compose != '' }}
+        env:
+          COMPOSE_FILE: ${{ inputs.extra-services-compose }}
+        run: docker compose -f "$COMPOSE_FILE" up -d --wait
+      - name: Pre-test setup
+        if: ${{ inputs.enable-doctest && inputs.pre-test-command != '' }}
+        env:
+          PRE_TEST_COMMAND: ${{ inputs.pre-test-command }}
+        run: eval "$PRE_TEST_COMMAND"
+      - name: ex_doc
+        if: ${{ inputs.enable-ex-doc }}
+        env:
+          STRICT: ${{ inputs.ex-doc-warnings-as-errors }}
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/ex_doc.log"
+          rebar3 ex_doc 2>&1 | tee "$log"
+          # rebar3_ex_doc passes ex_doc's warnings through and exits 0.
+          if [ "$STRICT" = true ] && grep -q 'warning:' "$log"; then
+            echo "::error::rebar3 ex_doc printed warnings (above). Fix them, or set ex-doc-warnings-as-errors: false."
+            exit 1
+          fi
+      - name: Check OTP for ct_doctest
+        id: doctest
+        if: ${{ !cancelled() && inputs.enable-doctest }}
+        run: |
+          otp=$(erl -noshell -eval 'io:put_chars(erlang:system_info(otp_release)), halt().')
+          if [ "$otp" -ge 29 ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Doc examples not run: ct_doctest needs OTP 29, this job runs OTP $otp."
+          fi
+      - name: Install proctor
+        id: proctor
+        if: ${{ !cancelled() && steps.doctest.outputs.run == 'true' }}
+        env:
+          PLUGIN_REF: ${{ inputs.proctor-plugin-ref }}
+        run: |
+          declared=$(erl -noshell -eval '
+            Names = try file:consult("rebar.config") of
+                {ok, Config} ->
+                    [if is_tuple(P) -> element(1, P); true -> P end
+                     || K <- [plugins, project_plugins],
+                        P <- proplists:get_value(K, Config, [])];
+                _ -> []
+            catch _:_ -> []
+            end,
+            io:put_chars(atom_to_list(lists:member(proctor, Names))),
+            halt().')
+          if [ "$declared" = true ]; then
+            echo "::notice::rebar.config declares proctor; using that pin, not proctor-plugin-ref. Doctest needs proctor 0.11.0 or later."
+            exit 0
+          fi
+          if [[ "$PLUGIN_REF" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            source="\"$PLUGIN_REF\""
+          elif [[ "$PLUGIN_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            source="{git, \"https://github.com/Taure/proctor.git\", {tag, \"$PLUGIN_REF\"}}"
+          elif [[ "$PLUGIN_REF" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            source="{git, \"https://github.com/Taure/proctor.git\", {ref, \"$PLUGIN_REF\"}}"
+          else
+            echo "::error::proctor-plugin-ref must be a git ref or an X.Y.Z Hex version, got: $PLUGIN_REF"
+            exit 1
+          fi
+          # As for rebar3_semver: a global plugin in a temporary config dir
+          # leaves the caller's rebar.config and the runner's own config alone.
+          config_dir="$RUNNER_TEMP/rebar3-proctor"
+          mkdir -p "$config_dir/.config/rebar3"
+          echo "{plugins, [{proctor, $source}]}." > "$config_dir/.config/rebar3/rebar.config"
+          rm -rf "$HOME/.cache/rebar3/plugins/proctor"
+          {
+            echo "REBAR_GLOBAL_CONFIG_DIR=$config_dir"
+            echo "REBAR_CACHE_DIR=$HOME/.cache/rebar3"
+          } >> "$GITHUB_ENV"
+      - name: Doc examples
+        if: ${{ !cancelled() && steps.proctor.outcome == 'success' }}
+        run: rebar3 proctor doctest
 
   dialyzer:
     name: Dialyzer
@@ -1005,6 +1118,7 @@ jobs:
       - compile
       - prepare-checks
       - checks
+      - docs
       - dialyzer
       - elp-lint
       - elp-eqwalize

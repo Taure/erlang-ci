@@ -20,9 +20,10 @@ compile ──────────► ├─ eunit ────────�
                     ├─ sbom ────────────────────┤
                     ├─ mutate ──────────────────┤
                     ├─ dependency-submission ───┤
-                    ├─ ex-doc ──────────────────┤
                     └───────────────────────────┘
 ```
+
+Documentation (ex_doc and the doc examples) does not wait for compile: it runs on docs-only pull requests too.
 
 ### PR vs main optimization
 
@@ -34,7 +35,7 @@ Steps are automatically scoped to where they provide value. No configuration nee
 | EUnit / CT | Yes | Yes | Catch merge-induced breakage |
 | Audit | Yes | Yes | Advisories can appear anytime |
 | SBOM scan | Yes | Yes | Catch vulnerabilities early |
-| Documentation (ex_doc) | Yes | Yes | A missing doc plugin or a broken doc fails the PR, not main |
+| Documentation (ex_doc, doc examples) | Yes | Yes | A broken doc fails the PR, not main. Runs on docs-only PRs too |
 | Format / Xref | Yes | - | Already validated in PR |
 | Dialyzer | Yes | - | Already validated in PR |
 | Lint / Hank / Sheldon | Yes | - | Already validated in PR |
@@ -73,7 +74,7 @@ JSON
 
 ### Docs-only pull requests
 
-A pull request that changes only paths matching `skip-paths` (by default `docs/**`, `**.md`, `guides/**`, `LICENSE` and `.gitignore`) skips every job, and `CI OK` passes. Pushes and every other event run everything.
+A pull request that changes only paths matching `skip-paths` (by default `docs/**`, `**.md`, `guides/**`, `LICENSE` and `.gitignore`) skips every job but Documentation, and `CI OK` passes. Documentation still runs, because a docs-only change is where a broken example or link comes in. Pushes and every other event run everything.
 
 Do not filter pull requests with `paths-ignore` in the caller as well: a workflow that never starts never reports `CI OK`, so a required check waits forever. Filtering pushes is fine:
 
@@ -88,6 +89,28 @@ on:
 Set `skip-paths` to your own list, or to `''` to run everything on every pull request.
 
 `CI OK` arrived in v2.13.0 and the skip in v2.13.1; on v2.13.0 every pull request runs everything.
+
+### Documentation checks
+
+The Documentation job keeps the docs in step with the code. It runs on pull requests, docs-only ones included, and on main.
+
+- `enable-ex-doc` builds the docs. With `ex-doc-warnings-as-errors` (on by default) a warning fails the job: a reference to a function that was renamed or removed, a missing module, a broken link to an extra.
+- `enable-doctest` (on by default) runs every shell session in `-moduledoc` and `-doc` text and in the Markdown docs with `rebar3 proctor doctest`, which uses OTP's `ct_doctest`. An example whose output no longer matches the code fails:
+
+  ````erlang
+  -doc """
+  Doubles.
+
+  ```erlang
+  1> cart:total(2).
+  4
+  ```
+  """.
+  ````
+
+  Only code blocks that start at a `1>` prompt run; a block with a whole `-module` is compiled. The job installs proctor (`proctor-plugin-ref`) as a global plugin unless `rebar.config` declares it, and then it needs proctor 0.11.0 or later. `ct_doctest` came with OTP 29; on older OTP the step skips with a notice. Leave out modules or files that need more than the job has with `{proctor, [{doctest_skip, [my_db, "guides/cluster.md"]}]}` in `rebar.config`; `extra-services-compose` and `pre-test-command` run before the examples as they do before the tests.
+
+Neither check reads the prose. Put what a function returns in an example, where the job can check it.
 
 ### Semver check
 
@@ -124,6 +147,8 @@ The job reads the title from the API when it runs, not from the event, so after 
 | EUnit | **on** | `enable-eunit` | - |
 | Common Test | off | `enable-ct` | - |
 | ExDoc | off | `enable-ex-doc` | `rebar3_ex_doc` plugin |
+| ExDoc warnings fail | **on** | `ex-doc-warnings-as-errors` | `enable-ex-doc` |
+| Doc examples (`rebar3 proctor doctest`) | **on** | `enable-doctest` | OTP 29 (installs `proctor`) |
 | Audit | off | `enable-audit` | `rebar3_audit` plugin |
 | Semver check (PRs only) | off | `enable-semver-check` | - (installs `rebar3_semver`) |
 | Coverage | off | `enable-coverage` | `covertool` plugin + `{cover_enabled, true}` |

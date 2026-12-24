@@ -107,6 +107,7 @@ check(
 
 script = jobs["prepare-checks"]["steps"][0]["with"]["script"]
 check("prepare-checks turns both shard inputs into lists", "'eunit-shards', 'ct-shards'" in script)
+check("ex_doc runs in the docs job, not the checks matrix", "ex_doc" not in script)
 
 def needs(job):
     n = job.get("needs", [])
@@ -137,7 +138,9 @@ for name, job in sorted(jobs.items()):
     if name in ("changes", "ci-ok", "summary"):
         continue
     check("%s waits for the changes job" % name, reaches_changes(name))
-    if "changes" in needs(job) or "always()" in str(job.get("if", "")):
+    if name == "docs":
+        check("docs runs on a docs-only pull request", "needs.changes.outputs.code" not in str(job.get("if", "")))
+    elif "changes" in needs(job) or "always()" in str(job.get("if", "")):
         check(
             "%s skips a docs-only pull request" % name,
             "needs.changes.outputs.code == 'true'" in str(job.get("if", "")),
