@@ -96,7 +96,7 @@ The release workflow cuts the version from the squash-merged pull request title:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write

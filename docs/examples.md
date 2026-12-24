@@ -9,7 +9,7 @@ Caller workflows for common project shapes, custom jobs, the standalone actions 
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
 ```
@@ -21,7 +21,7 @@ Tests run on all OTP versions. Dialyzer, xref, and fmt run on the primary versio
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
       otp-matrix: '["28", "29"]'
@@ -29,45 +29,33 @@ jobs:
 
 ### Web application with PostgreSQL
 
-When `postgres: true` is set, eunit, CT, and mutation testing jobs get a PostgreSQL service container with built-in health checks (the job waits until PostgreSQL is ready). PG connection details are available as environment variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`).
+erlang-ci has no built-in database or broker. Describe them in a Compose file and pass it as `extra-services-compose`; the eunit, CT and mutation testing jobs run `docker compose up -d --wait` on it, so a service with a `healthcheck` is healthy before the tests start. No `PG*` variables are set: the tests connect to the port the file publishes on `localhost`. Kafka or any other service goes in the same file.
 
 ```yaml
-jobs:
-  ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
-    with:
-      otp-version: '29'
-      enable-ct: true
-      postgres: true
-      postgres-version: '17'
-      postgres-db: 'myapp_test'
+# docker-compose.test.yml
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: myapp_test
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d myapp_test"]
+      interval: 2s
+      retries: 30
 ```
 
-### Application with Kafka
-
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
       enable-ct: true
-      kafka: true
-```
-
-Kafka runs in KRaft mode (no ZooKeeper) with built-in health checks. It is available at `localhost:9092`. The environment variables `KAFKA_HOST` and `KAFKA_PORT` are set for test configuration.
-
-### Application with PostgreSQL and Kafka
-
-```yaml
-jobs:
-  ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
-    with:
-      otp-version: '29'
-      enable-ct: true
-      postgres: true
-      kafka: true
+      extra-services-compose: docker-compose.test.yml
 ```
 
 ### Library with mutation testing
@@ -77,7 +65,7 @@ Mutation testing verifies your tests can detect real bugs by introducing small c
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
       enable-mutate: true
@@ -91,7 +79,7 @@ Set `mutate-min-score` to fail the build if the mutation score drops below a thr
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write
@@ -111,12 +99,11 @@ jobs:
       enable-dependency-submission: true
       enable-mutate: true
       mutate-min-score: '80'
-      postgres: true
 
   release:
     needs: ci
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
     secrets: inherit
@@ -145,7 +132,7 @@ jobs:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write
@@ -159,16 +146,13 @@ jobs:
       enable-coverage: true
       enable-sbom: true
       enable-sbom-scan: true
-      postgres: true
-      postgres-db: 'myapp_test'
-      kafka: true
       extra-services-compose: docker-compose.test.yml
       pre-test-command: |
         rebar3 kura migrate
         ./scripts/create_kafka_topics.sh
 ```
 
-Services (PostgreSQL, Kafka) use native GitHub Actions service containers with built-in health checks - the job won't start until all services are healthy. The `extra-services-compose` input is the escape hatch for additional services (authz-mock, fake-gcs-server, etc.) that aren't built in.
+`docker-compose.test.yml` holds every service the tests need (PostgreSQL, Kafka, authz-mock, fake-gcs-server, etc.). `pre-test-command` runs once they are up.
 
 ### Sharding tests
 
@@ -184,7 +168,7 @@ and say how many jobs each kind gets:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       enable-ct: true
       ct-shards: 3
@@ -214,7 +198,7 @@ self-hosted runner instead:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       runner: homelab
 ```
@@ -229,7 +213,7 @@ The runner has to provide what the GitHub-hosted image does for these jobs:
 - `ImageOS=ubuntu24` in the runner's environment. `erlef/setup-beam` reads it
   to choose an OTP build and fails without it.
 - `bash`, `curl`, `git`, `jq`, `python3`, `xz`, `gh`, and Docker with the
-  compose plugin (`services:`, `extra-services-compose`).
+  compose plugin (`extra-services-compose`).
 
 ### Auto-detect .tool-versions
 
@@ -238,7 +222,7 @@ If your project has a `.tool-versions` file, it will be used automatically - no 
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
 ```
 
 A version file is matched `strict`, so an exact pin such as `erlang 29.0.2` keeps installing that patch. Raise it to `29.2` or later to pick up the security fixes in [OTP 29.2](https://github.com/erlang/otp/releases/tag/OTP-29.2).
@@ -248,7 +232,7 @@ You can also point to a specific file explicitly:
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       version-file: 'mise.toml'
 ```
@@ -271,14 +255,14 @@ Individual tools are available as composite actions. Each assumes you've already
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Taure/erlang-ci@v2.14.5
+  - uses: Taure/erlang-ci@v2.14.6
     with:
       otp-version: '29'
   - run: rebar3 compile
-  - uses: Taure/erlang-ci/dialyzer@v2.14.5
+  - uses: Taure/erlang-ci/dialyzer@v2.14.6
     with:
       otp-version: '29'
-  - uses: Taure/erlang-ci/elp@v2.14.5
+  - uses: Taure/erlang-ci/elp@v2.14.6
     with:
       mode: both
 ```
@@ -290,11 +274,11 @@ The ELP gate fails closed. eqWAlize passes only when elp exits 0, reports how ma
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Taure/erlang-ci@v2.14.5
+  - uses: Taure/erlang-ci@v2.14.6
     with:
       otp-version: '29'
   - run: rebar3 compile
-  - uses: Taure/erlang-ci/audit@v2.14.5
+  - uses: Taure/erlang-ci/audit@v2.14.6
     id: audit
     with:
       level: high
@@ -302,7 +286,7 @@ steps:
       # otp-version: '29.1.3'  # audit the OTP you ship instead (rebar3_audit >= 0.8)
       reachability: 'true'  # rule out unreachable findings (rebar3_audit >= 0.4)
       provenance: 'true'    # verify Hex build attestations (rebar3_audit >= 0.6)
-  - uses: Taure/erlang-ci/sbom@v2.14.5
+  - uses: Taure/erlang-ci/sbom@v2.14.6
     with:
       scan: 'true'
       github-token: ${{ github.token }}
@@ -317,7 +301,7 @@ If you prefer writing your own workflow but want the setup and caching handled:
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: Taure/erlang-ci@v2.14.5
+  - uses: Taure/erlang-ci@v2.14.6
     with:
       otp-version: '29'
   - run: rebar3 compile
@@ -346,7 +330,7 @@ ci ──► black-box ──► release
 ```yaml
 jobs:
   ci:                              # 1. runs first (no needs)
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
 
@@ -355,7 +339,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Taure/erlang-ci@v2.14.5
+      - uses: Taure/erlang-ci@v2.14.6
         with:
           otp-version: '29'
       - run: rebar3 release
@@ -364,7 +348,7 @@ jobs:
   release:                         # 3. runs after black-box passes, only on merge
     needs: black-box
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
 ```
@@ -380,7 +364,7 @@ start ─┤               ├─► deploy
 ```yaml
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
 
@@ -414,7 +398,7 @@ on:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write
@@ -422,14 +406,14 @@ jobs:
       otp-version: '29'
       enable-ct: true
       enable-audit: true
-      postgres: true
+      extra-services-compose: docker-compose.test.yml
 
   black-box:
     needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Taure/erlang-ci@v2.14.5
+      - uses: Taure/erlang-ci@v2.14.6
         with:
           otp-version: '29'
       - run: rebar3 release
@@ -447,7 +431,7 @@ jobs:
   release:
     needs: deploy-staging
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
 ```
@@ -469,9 +453,6 @@ on:
       enable-ct:
         type: boolean
         default: false
-      postgres:
-        type: boolean
-        default: false
       pre-test-command:
         type: string
         default: ''
@@ -481,7 +462,7 @@ on:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write
@@ -491,7 +472,6 @@ jobs:
       enable-ct: ${{ inputs.enable-ct }}
       enable-audit: true
       enable-dependency-submission: true
-      postgres: ${{ inputs.postgres }}
       pre-test-command: ${{ inputs.pre-test-command }}
       extra-services-compose: ${{ inputs.extra-services-compose }}
 
@@ -514,7 +494,7 @@ jobs:
     with:
       otp-version: '29'
       enable-ct: true
-      postgres: true
+      extra-services-compose: docker-compose.test.yml
       pre-test-command: |
         rebar3 kura migrate
 ```
@@ -529,7 +509,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Taure/erlang-ci@v2.14.5
+      - uses: Taure/erlang-ci@v2.14.6
         with:
           otp-version: '29'
       - run: rebar3 compile
@@ -582,7 +562,7 @@ Instead of copying 50-120 lines of boilerplate YAML into every Erlang project:
 # repeated in every repo, drifting apart over time
 
 # after:
-uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
 with:
   otp-version: '29'
 ```

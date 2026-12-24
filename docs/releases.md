@@ -26,14 +26,14 @@ on:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     with:
       otp-version: '29'
 
   release:
     needs: ci
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
     secrets: inherit
@@ -69,14 +69,14 @@ on:
 
 jobs:
   release:
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
 
   hex-publish:
     needs: release
     if: needs.release.outputs.released == 'true'
-    uses: Taure/erlang-ci/.github/workflows/hex-publish.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/hex-publish.yml@v2.14.6
     permissions:
       contents: read
       id-token: write
@@ -187,14 +187,14 @@ on:
 jobs:
   release:
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
 
   hex-publish:
     needs: release
     if: ${{ !cancelled() && (needs.release.outputs.released == 'true' || (github.event_name == 'workflow_dispatch' && inputs.hex-tag != '')) }}
-    uses: Taure/erlang-ci/.github/workflows/hex-publish.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/hex-publish.yml@v2.14.6
     permissions:
       contents: read
       id-token: write
@@ -233,7 +233,7 @@ It is opt-in and separate from `hex-publish.yml`, so callers of that workflow do
   hex-provenance:
     needs: [release, hex-publish]
     if: needs.release.outputs.released == 'true'
-    uses: Taure/erlang-ci/.github/workflows/hex-provenance.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/hex-provenance.yml@v2.14.6
     permissions:
       contents: read
       id-token: write

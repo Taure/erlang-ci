@@ -23,7 +23,7 @@ on:
 
 jobs:
   ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.6
     permissions:
       contents: write
       pull-requests: write
@@ -37,7 +37,7 @@ jobs:
   release:
     needs: ci
     if: github.event_name == 'push'
-    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.5
+    uses: Taure/erlang-ci/.github/workflows/release.yml@v2.14.6
     permissions:
       contents: write
 ```
