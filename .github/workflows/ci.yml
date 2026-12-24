@@ -463,7 +463,7 @@ jobs:
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/dialyzer@v2.13.2
+      - uses: Taure/erlang-ci/dialyzer@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
 
@@ -487,7 +487,7 @@ jobs:
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.13.2
+      - uses: Taure/erlang-ci/elp@v2.14.2
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -519,7 +519,7 @@ jobs:
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.13.2
+      - uses: Taure/erlang-ci/elp@v2.14.2
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -541,7 +541,7 @@ jobs:
           # exists. A separate `git fetch` here has no credentials left and
           # fails on a private repository.
           fetch-depth: 0
-      - uses: Taure/erlang-ci/suppressions@v2.13.2
+      - uses: Taure/erlang-ci/suppressions@v2.14.2
         with:
           base-ref: origin/${{ github.base_ref }}
 
@@ -650,7 +650,7 @@ jobs:
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/audit@v2.13.2
+      - uses: Taure/erlang-ci/audit@v2.14.2
         id: audit
         with:
           level: ${{ inputs.audit-level }}
@@ -869,7 +869,7 @@ jobs:
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/sbom@v2.13.2
+      - uses: Taure/erlang-ci/sbom@v2.14.2
         id: sbom
         with:
           scan: ${{ inputs.enable-sbom-scan && 'true' || 'false' }}
@@ -920,7 +920,7 @@ jobs:
         env:
           PRE_TEST_COMMAND: ${{ inputs.pre-test-command }}
         run: eval "$PRE_TEST_COMMAND"
-      - uses: Taure/erlang-ci/mutate@v2.13.2
+      - uses: Taure/erlang-ci/mutate@v2.14.2
         id: mutate
         with:
           min-score: ${{ inputs.mutate-min-score }}
