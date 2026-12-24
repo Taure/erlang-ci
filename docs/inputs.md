@@ -69,9 +69,9 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `pre-test-command` | - | Shell command to run before tests (e.g., DB migrations, Kafka topic creation) |
-| `extra-services-compose` | - | Path to `docker-compose.yml` for additional services |
+| `extra-services-compose` | - | Path to a Docker Compose file, started with `docker compose up -d --wait` in the eunit, CT and mutation testing jobs. There are no built-in services: PostgreSQL, Kafka and the like go in this file |
 
-`pre-test-command` runs in eunit, CT, and mutation testing jobs after services are started:
+`pre-test-command` runs in eunit, CT, and mutation testing jobs after the `extra-services-compose` services are up:
 
 ```yaml
 jobs:
@@ -80,13 +80,13 @@ jobs:
     with:
       otp-version: '29'
       enable-ct: true
-      postgres: true
+      extra-services-compose: docker-compose.test.yml
       pre-test-command: |
         rebar3 kura migrate
         ./scripts/create_kafka_topics.sh
 ```
 
-`extra-services-compose` starts additional Docker services alongside the built-in ones:
+`extra-services-compose` starts the services the tests need. `--wait` blocks until each one is running, or healthy when it has a `healthcheck`. erlang-ci sets no connection variables; the tests use the ports the file publishes on `localhost`:
 
 ```yaml
 jobs:
@@ -103,25 +103,6 @@ jobs:
 | Input | Default | Description |
 |-------|---------|-------------|
 | `cache-key-prefix` | `erlang-ci` | Custom cache key prefix for cache isolation |
-
-### PostgreSQL
-
-| Input | Default | Description |
-|-------|---------|-------------|
-| `postgres` | `false` | Enable PostgreSQL service for eunit and CT |
-| `postgres-version` | `17` | PostgreSQL Docker image version |
-| `postgres-db` | `test_db` | Database name |
-| `postgres-user` | `postgres` | Username |
-| `postgres-password` | `postgres` | Password |
-| `postgres-port` | `5432` | Host port |
-
-### Kafka
-
-| Input | Default | Description |
-|-------|---------|-------------|
-| `kafka` | `false` | Enable Kafka service for eunit and CT |
-| `kafka-version` | `3.9` | Apache Kafka Docker image version |
-| `kafka-port` | `9092` | Broker port |
 
 ### Test configuration
 

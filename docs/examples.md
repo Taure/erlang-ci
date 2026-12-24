@@ -29,22 +29,25 @@ jobs:
 
 ### Web application with PostgreSQL
 
-When `postgres: true` is set, eunit, CT, and mutation testing jobs get a PostgreSQL service container with built-in health checks (the job waits until PostgreSQL is ready). PG connection details are available as environment variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`).
+erlang-ci has no built-in database or broker. Describe them in a Compose file and pass it as `extra-services-compose`; the eunit, CT and mutation testing jobs run `docker compose up -d --wait` on it, so a service with a `healthcheck` is healthy before the tests start. No `PG*` variables are set: the tests connect to the port the file publishes on `localhost`. Kafka or any other service goes in the same file.
 
 ```yaml
-jobs:
-  ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
-    with:
-      otp-version: '29'
-      enable-ct: true
-      postgres: true
-      postgres-version: '17'
-      postgres-db: 'myapp_test'
+# docker-compose.test.yml
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: myapp_test
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d myapp_test"]
+      interval: 2s
+      retries: 30
 ```
 
-### Application with Kafka
-
 ```yaml
 jobs:
   ci:
@@ -52,22 +55,7 @@ jobs:
     with:
       otp-version: '29'
       enable-ct: true
-      kafka: true
-```
-
-Kafka runs in KRaft mode (no ZooKeeper) with built-in health checks. It is available at `localhost:9092`. The environment variables `KAFKA_HOST` and `KAFKA_PORT` are set for test configuration.
-
-### Application with PostgreSQL and Kafka
-
-```yaml
-jobs:
-  ci:
-    uses: Taure/erlang-ci/.github/workflows/ci.yml@v2.14.5
-    with:
-      otp-version: '29'
-      enable-ct: true
-      postgres: true
-      kafka: true
+      extra-services-compose: docker-compose.test.yml
 ```
 
 ### Library with mutation testing
@@ -111,7 +99,6 @@ jobs:
       enable-dependency-submission: true
       enable-mutate: true
       mutate-min-score: '80'
-      postgres: true
 
   release:
     needs: ci
@@ -159,16 +146,13 @@ jobs:
       enable-coverage: true
       enable-sbom: true
       enable-sbom-scan: true
-      postgres: true
-      postgres-db: 'myapp_test'
-      kafka: true
       extra-services-compose: docker-compose.test.yml
       pre-test-command: |
         rebar3 kura migrate
         ./scripts/create_kafka_topics.sh
 ```
 
-Services (PostgreSQL, Kafka) use native GitHub Actions service containers with built-in health checks - the job won't start until all services are healthy. The `extra-services-compose` input is the escape hatch for additional services (authz-mock, fake-gcs-server, etc.) that aren't built in.
+`docker-compose.test.yml` holds every service the tests need (PostgreSQL, Kafka, authz-mock, fake-gcs-server, etc.). `pre-test-command` runs once they are up.
 
 ### Sharding tests
 
@@ -229,7 +213,7 @@ The runner has to provide what the GitHub-hosted image does for these jobs:
 - `ImageOS=ubuntu24` in the runner's environment. `erlef/setup-beam` reads it
   to choose an OTP build and fails without it.
 - `bash`, `curl`, `git`, `jq`, `python3`, `xz`, `gh`, and Docker with the
-  compose plugin (`services:`, `extra-services-compose`).
+  compose plugin (`extra-services-compose`).
 
 ### Auto-detect .tool-versions
 
@@ -422,7 +406,7 @@ jobs:
       otp-version: '29'
       enable-ct: true
       enable-audit: true
-      postgres: true
+      extra-services-compose: docker-compose.test.yml
 
   black-box:
     needs: ci
@@ -469,9 +453,6 @@ on:
       enable-ct:
         type: boolean
         default: false
-      postgres:
-        type: boolean
-        default: false
       pre-test-command:
         type: string
         default: ''
@@ -491,7 +472,6 @@ jobs:
       enable-ct: ${{ inputs.enable-ct }}
       enable-audit: true
       enable-dependency-submission: true
-      postgres: ${{ inputs.postgres }}
       pre-test-command: ${{ inputs.pre-test-command }}
       extra-services-compose: ${{ inputs.extra-services-compose }}
 
@@ -514,7 +494,7 @@ jobs:
     with:
       otp-version: '29'
       enable-ct: true
-      postgres: true
+      extra-services-compose: docker-compose.test.yml
       pre-test-command: |
         rebar3 kura migrate
 ```
