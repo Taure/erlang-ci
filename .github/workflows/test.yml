@@ -232,10 +232,66 @@ jobs:
         working-directory: test/fixtures
         run: rebar3 ex_doc
 
+  # The docs job of ci.yml against the fixture, on OTP 29 for ct_doctest:
+  # its ex_doc and install steps as written there, then the doc examples with
+  # the fixture's own proctor and with the one the install step sets up.
+  integration-docs:
+    name: Integration (docs)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: ./
+        with:
+          otp-version: '29'
+      - name: Run docs job tests
+        run: bash scripts/docs-job.test.sh
+      - name: Extract the docs job steps
+        run: |
+          python3 - <<'PY'
+          import os, yaml
+          steps = yaml.safe_load(open(".github/workflows/ci.yml"))["jobs"]["docs"]["steps"]
+          for name, out in [("ex_doc", "ex-doc.sh"), ("Install proctor", "install-proctor.sh")]:
+              run = next(s["run"] for s in steps if s.get("name") == name)
+              open(os.path.join(os.environ["RUNNER_TEMP"], out), "w").write(run)
+          PY
+      - name: ex_doc, warnings as errors
+        working-directory: test/fixtures
+        env:
+          STRICT: 'true'
+        run: bash -e "$RUNNER_TEMP/ex-doc.sh"
+      - name: Doc examples with the declared proctor
+        working-directory: test/fixtures
+        run: rebar3 proctor doctest
+      - name: Doc examples with the installed proctor
+        env:
+          PLUGIN_REF: '0.11.1'
+        run: |
+          project="$RUNNER_TEMP/global"
+          cp -r test/fixtures "$project"
+          rm -rf "$project/_build"
+          python3 - "$project/rebar.config" <<'PY'
+          import re, sys
+          path = sys.argv[1]
+          text = open(path).read()
+          stripped = re.sub(r',\s*\{proctor, "[^"]*"\}', "", text)
+          assert stripped != text
+          open(path, "w").write(stripped)
+          PY
+          cd "$project"
+          bash -e "$RUNNER_TEMP/install-proctor.sh"
+          # The install step exports the config dir through GITHUB_ENV, which
+          # only reaches later steps.
+          export REBAR_GLOBAL_CONFIG_DIR="$RUNNER_TEMP/rebar3-proctor"
+          test -f "$REBAR_GLOBAL_CONFIG_DIR/.config/rebar3/rebar.config"
+          rebar3 proctor doctest 2>&1 | tee "$RUNNER_TEMP/doctest.log"
+          grep -q '1 passed' "$RUNNER_TEMP/doctest.log"
+
   ci:
     name: ci
     if: always()
-    needs: [unit-test, lint, security, integration, integration-version-file]
+    needs: [unit-test, lint, security, integration, integration-version-file, integration-docs]
     runs-on: ubuntu-24.04
     steps:
       - name: Check results
@@ -246,6 +302,7 @@ jobs:
             "${{ needs.security.result }}"
             "${{ needs.integration.result }}"
             "${{ needs.integration-version-file.result }}"
+            "${{ needs.integration-docs.result }}"
           )
           for r in "${results[@]}"; do
             if [[ "$r" != "success" ]]; then
