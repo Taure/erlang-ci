@@ -317,7 +317,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: Taure/erlang-ci
-          ref: v2.13.2
+          ref: v2.14.2
           path: .erlang-ci
           sparse-checkout: scripts
           persist-credentials: false
@@ -352,7 +352,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         id: setup
         with:
           otp-version: ${{ inputs.otp-version }}
@@ -436,7 +436,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -456,7 +456,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -480,7 +480,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -512,7 +512,7 @@ jobs:
           # falsy in a GitHub expression, so the unquoted form left the clone
           # shallow and `base...HEAD` failed with "no merge base".
           fetch-depth: ${{ inputs.elp-eqwalize-scope == 'diff' && '0' || '1' }}
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -565,7 +565,7 @@ jobs:
           # The base is the latest vX.Y.Z tag, and only a full-history
           # checkout fetches tags.
           fetch-depth: 0
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -643,7 +643,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -680,7 +680,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -732,7 +732,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -783,7 +783,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -862,7 +862,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -903,7 +903,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.13.2
+      - uses: Taure/erlang-ci@v2.14.2
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -940,7 +940,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: Taure/erlang-ci
-          ref: v2.13.2
+          ref: v2.14.2
           sparse-checkout: scripts
           persist-credentials: false
       - name: Post summary comment
