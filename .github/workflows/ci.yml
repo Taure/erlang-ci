@@ -469,6 +469,12 @@ jobs:
     runs-on: ${{ inputs.runner }}
     env:
       HEX_API_KEY: ${{ secrets.hex-api-key }}
+      # A self-hosted runner without a UTF-8 locale starts the VM with latin1
+      # filename encoding; ex_doc's Elixir then prints a "warning:" line about
+      # it, which the strict check reads as a doc warning, and non-ASCII docs
+      # would be mangled anyway.
+      LANG: C.UTF-8
+      LC_ALL: C.UTF-8
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:

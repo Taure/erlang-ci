@@ -81,6 +81,8 @@ check("ex-doc-warnings-as-errors defaults to true", inputs["ex-doc-warnings-as-e
 check("enable-doctest defaults to true", inputs["enable-doctest"]["default"] is True)
 check("proctor-plugin-ref defaults to a Hex version that reads past inline HTML", inputs["proctor-plugin-ref"]["default"] == "0.11.4")
 
+check("the job runs under a UTF-8 locale", job.get("env", {}).get("LC_ALL") == "C.UTF-8" and job["env"].get("LANG") == "C.UTF-8")
+
 print("=== docs job: ex_doc ===")
 ex_doc = step("ex_doc")["run"]
 WARN = 'echo "warning: documentation references function \\"m:gone/1\\" but it is undefined or private"\n'
