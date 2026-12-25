@@ -46,6 +46,14 @@ on:
         type: string
         required: false
         default: 'ubuntu-24.04'
+      light-runner:
+        # The jobs that install no OTP and run for seconds: Detect changes,
+        # Prepare checks, No New Suppressions, Summary and CI OK. On a few
+        # self-hosted slots they otherwise each hold a full build slot.
+        description: 'Runner label for the jobs that only run git, bash or a script. Empty uses runner.'
+        type: string
+        required: false
+        default: ''
       skip-paths:
         # Filtering in the caller's `paths-ignore` stops the workflow from
         # starting, so a required check never reports and a docs-only PR waits
@@ -326,7 +334,7 @@ on:
 jobs:
   changes:
     name: Detect changes
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.light-runner || inputs.runner }}
     timeout-minutes: 5
     outputs:
       code: ${{ steps.classify.outputs.code }}
@@ -394,7 +402,7 @@ jobs:
     name: Prepare checks
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' }}
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.light-runner || inputs.runner }}
     outputs:
       matrix: ${{ steps.matrix.outputs.result }}
       has-checks: ${{ steps.matrix.outputs.has-checks }}
@@ -650,7 +658,7 @@ jobs:
     name: No New Suppressions
     needs: changes
     if: ${{ needs.changes.outputs.code == 'true' && inputs.enable-suppression-guard && github.event_name == 'pull_request' }}
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.light-runner || inputs.runner }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -1054,7 +1062,7 @@ jobs:
     needs: [audit, sbom, coverage, mutate, elp-lint, elp-eqwalize]
     permissions:
       pull-requests: write
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.light-runner || inputs.runner }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -1137,7 +1145,7 @@ jobs:
       - sbom
       - dependency-submission
       - mutate
-    runs-on: ${{ inputs.runner }}
+    runs-on: ${{ inputs.light-runner || inputs.runner }}
     timeout-minutes: 5
     steps:
       - name: Check results

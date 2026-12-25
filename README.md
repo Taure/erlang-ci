@@ -97,6 +97,7 @@ jobs:
 | `enable-dependency-submission` | `false` | Feed `rebar.lock` to the GitHub dependency graph |
 | `eunit-shards`, `ct-shards` | `1` | Split tests across parallel jobs with proctor |
 | `runner` | `ubuntu-24.04` | Runner label for every job |
+| `light-runner` | `runner` | Runner label for the jobs that install no OTP |
 
 Secrets `ssh-key` and `hex-api-key` fetch private git and Hex dependencies.
 [Every input](docs/inputs.md) is in the reference.

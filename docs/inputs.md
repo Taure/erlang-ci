@@ -19,6 +19,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | Input | Default | Description |
 |-------|---------|-------------|
 | `runner` | `ubuntu-24.04` | Runner label for every job. See [Self-hosted runner](examples.md#self-hosted-runner-private-repositories) |
+| `light-runner` | `''` | Runner label for Detect changes, Prepare checks, No New Suppressions, Summary and CI OK. Empty uses `runner` |
 
 ### Docs-only skip
 
