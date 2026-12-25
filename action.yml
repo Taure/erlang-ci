@@ -98,14 +98,17 @@ runs:
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
+        EXACT_HIT: ${{ steps.build-cache.outputs.cache-hit }}
       run: |
         find _build -name "*.bea#" -delete 2>/dev/null || true
-        # Plugins live in _build/*/plugins and are pinned in rebar.config, not
-        # rebar.lock (the build-cache key). A restored cache - including the
-        # restore-keys prefix fallback - can therefore carry a plugin that no
-        # longer matches the pin, and rebar3 will not re-resolve a plugin that is
-        # already present. Drop them so the current rebar.config pins always win.
-        rm -rf _build/*/plugins 2>/dev/null || true
+        # rebar3 will not re-resolve a plugin that is already present, so a
+        # cache restored by the restore-keys prefix can carry plugins that no
+        # longer match the pins in rebar.config. Drop them then. An exact hit
+        # was saved under this rebar.config, so its plugins match; dropping
+        # them anyway made every job refetch and recompile them.
+        if [ "$EXACT_HIT" != true ]; then
+          rm -rf _build/*/plugins 2>/dev/null || true
+        fi
         # Without a rebar.lock nothing pins the deps a restored cache holds, and
         # rebar3 keeps a dep already in _build even when rebar.config now asks
         # for a newer version. Refetch them.
