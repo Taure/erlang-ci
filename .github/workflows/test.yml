@@ -39,6 +39,8 @@ jobs:
         run: bash scripts/audit-action.test.sh
       - name: Run ci workflow tests
         run: bash scripts/ci-workflow.test.sh
+      - name: Run setup clean step tests
+        run: bash scripts/setup-clean.test.sh
       - name: Run sbom action tests
         run: bash scripts/sbom-action.test.sh
 
