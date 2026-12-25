@@ -205,6 +205,19 @@ jobs:
 
 `runner` takes one label. `release.yml` takes the same input.
 
+Five jobs install no OTP and finish in seconds: Detect changes, Prepare
+checks, No New Suppressions, Summary and CI OK. With only a few build slots,
+send them to a small runner so they do not hold one:
+
+```yaml
+    with:
+      runner: homelab
+      light-runner: homelab-light
+```
+
+That runner needs `bash`, `git` and the runner's own Node. It does not need
+Docker or OTP.
+
 Keep public repositories on the default `ubuntu-24.04`. On a public
 repository a self-hosted runner runs code from any fork's pull request.
 

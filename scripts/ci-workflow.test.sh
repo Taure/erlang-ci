@@ -89,8 +89,11 @@ for path in [sys.argv[1], os.path.join(os.path.dirname(sys.argv[1]), "release.ym
     label = os.path.basename(path)
     check("%s defaults runner to ubuntu-24.04" % label, runner["default"] == "ubuntu-24.04")
     check(
-        "%s runs every job on inputs.runner" % label,
-        all(job.get("runs-on") == "${{ inputs.runner }}" for job in workflow["jobs"].values()),
+        "%s runs every job on inputs.runner or light-runner" % label,
+        all(
+            job.get("runs-on") in ("${{ inputs.runner }}", "${{ inputs.light-runner || inputs.runner }}")
+            for job in workflow["jobs"].values()
+        ),
     )
 
 with open(sys.argv[1]) as handle:
@@ -258,6 +261,17 @@ versions = {use.split("@", 1)[1] if "@" in use else "" for use in own} | {str(w.
 check("ci.yml uses erlang-ci actions and checks out erlang-ci", bool(own) and bool(fetched))
 check("every erlang-ci reference is pinned to a release tag", all(re.fullmatch(r"v\d+\.\d+\.\d+", v) for v in versions))
 check("every erlang-ci reference is pinned to the same release", len(versions) == 1)
+light = {"changes", "prepare-checks", "suppression-guard", "summary", "ci-ok"}
+check("light-runner defaults to empty", inputs["light-runner"]["default"] == "")
+for name, job in sorted(jobs.items()):
+    if "runs-on" not in job:
+        continue
+    installs_otp = any(re.match(r"taure/erlang-ci@", str(s.get("uses", "")), re.I) for s in job.get("steps", []))
+    if name in light:
+        check("%s runs on light-runner, else runner" % name, job["runs-on"] == "${{ inputs.light-runner || inputs.runner }}")
+        check("%s installs no OTP" % name, not installs_otp)
+    else:
+        check("%s runs on runner" % name, job["runs-on"] == "${{ inputs.runner }}")
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY
