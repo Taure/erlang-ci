@@ -5,6 +5,23 @@ permissions:
 
 on:
   workflow_call:
+    # The jobs' JSON reports, for summary.yml: pass each to its input of the
+    # same name to post the PR summary comment.
+    outputs:
+      audit-json:
+        value: ${{ jobs.audit.outputs.json }}
+      sbom-json:
+        value: ${{ jobs.sbom.outputs.scan-json }}
+      ignored-json:
+        value: ${{ jobs.sbom.outputs.ignored-json }}
+      coverage-json:
+        value: ${{ jobs.coverage.outputs.json }}
+      mutate-json:
+        value: ${{ jobs.mutate.outputs.json }}
+      elp-lint-json:
+        value: ${{ jobs.elp-lint.outputs.json }}
+      elp-eqwalize-json:
+        value: ${{ jobs.elp-eqwalize.outputs.json }}
     secrets:
       ssh-key:
         description: 'SSH private key for accessing private dependencies'

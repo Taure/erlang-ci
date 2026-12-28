@@ -322,6 +322,17 @@ for wf, want in [
     check("%s sets no top-level permissions that downgrade a write caller" % wf, "permissions" not in doc)
     check("%s single job requests its write scope" % wf, len(jobs) == 1 and list(jobs.values())[0].get("permissions") == want)
 
+ci_doc = yaml.safe_load(open(sys.argv[1]))
+ci_jobs = ci_doc["jobs"]
+ci_outputs = (ci_doc.get("on", ci_doc.get(True)) or {})["workflow_call"].get("outputs") or {}
+summary_doc = yaml.safe_load(open(os.path.join(os.path.dirname(sys.argv[1]), "summary.yml")))
+summary_inputs = (summary_doc.get("on", summary_doc.get(True)) or {})["workflow_call"]["inputs"]
+for name in sorted(i for i in summary_inputs if i.endswith("-json")):
+    out = ci_outputs.get(name) or {}
+    m = re.fullmatch(r"\$\{\{ jobs\.([\w-]+)\.outputs\.([\w-]+) \}\}", str(out.get("value", "")))
+    check("ci.yml exposes %s for summary.yml from a real job output" % name,
+          bool(m) and m.group(2) in (ci_jobs.get(m.group(1), {}).get("outputs") or {}))
+
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY

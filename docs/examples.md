@@ -96,7 +96,6 @@ jobs:
       enable-coverage: true
       enable-sbom: true
       enable-sbom-scan: true
-      enable-dependency-submission: true
       enable-mutate: true
       mutate-min-score: '80'
 
@@ -484,7 +483,6 @@ jobs:
       otp-version: ${{ inputs.otp-version }}
       enable-ct: ${{ inputs.enable-ct }}
       enable-audit: true
-      enable-dependency-submission: true
       pre-test-command: ${{ inputs.pre-test-command }}
       extra-services-compose: ${{ inputs.extra-services-compose }}
 
