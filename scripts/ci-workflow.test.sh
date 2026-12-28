@@ -313,6 +313,14 @@ write_jobs = [
 ]
 check("no ci.yml job requests a write permission (write jobs live in dependency-submission.yml and summary.yml)", write_jobs == [])
 check("dependency-submission.yml and summary.yml exist", all(os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), f)) for f in ("dependency-submission.yml", "summary.yml")))
+for wf, want in [
+    ("dependency-submission.yml", {"contents": "write"}),
+    ("summary.yml", {"contents": "read", "pull-requests": "write"}),
+]:
+    doc = yaml.safe_load(open(os.path.join(os.path.dirname(sys.argv[1]), wf)))
+    jobs = doc["jobs"]
+    check("%s sets no top-level permissions that downgrade a write caller" % wf, "permissions" not in doc)
+    check("%s single job requests its write scope" % wf, len(jobs) == 1 and list(jobs.values())[0].get("permissions") == want)
 
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)

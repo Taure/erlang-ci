@@ -4,11 +4,12 @@ name: CI summary
 # Kept apart from ci.yml because this job requests pull-requests: write,
 # and GitHub rejects the whole call to a reusable workflow whose jobs
 # request a permission the caller did not grant, even when the job is
-# disabled. Call this from a workflow that grants pull-requests: write and
-# pass each job's JSON output in the matching input.
-
-permissions:
-  contents: read
+# disabled. Call this from a workflow that grants contents: read and
+# pull-requests: write, and pass each job's JSON output in the matching
+# input.
+#
+# No top-level `permissions`: a top-level read would cap the job's write
+# request and make the call fail at startup for a write-granting caller.
 
 on:
   workflow_call:
@@ -52,6 +53,7 @@ jobs:
     name: Summary
     if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
+      contents: read
       pull-requests: write
     runs-on: ${{ inputs.runner }}
     steps:

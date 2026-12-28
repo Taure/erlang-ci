@@ -5,9 +5,10 @@ name: Dependency submission
 # call to a reusable workflow whose jobs request a permission the caller
 # did not grant, even when the job is disabled. Call this from a trusted
 # workflow (for example on push to main) with contents: write.
-
-permissions:
-  contents: read
+#
+# No top-level `permissions`: a top-level read would cap the job's write
+# request and make the call fail at startup for a write-granting caller.
+# The job below is the only place a permission is requested.
 
 on:
   workflow_call:
