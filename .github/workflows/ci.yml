@@ -48,7 +48,7 @@ on:
         default: 'ubuntu-24.04'
       light-runner:
         # The jobs that install no OTP and run for seconds: Detect changes,
-        # Prepare checks, No New Suppressions, Summary and CI OK. On a few
+        # Prepare checks, No New Suppressions and CI OK. On a few
         # self-hosted slots they otherwise each hold a full build slot.
         description: 'Runner label for the jobs that only run git, bash or a script. Empty uses runner.'
         type: string
@@ -191,7 +191,11 @@ on:
         required: false
         default: false
       enable-dependency-submission:
-        description: 'Submit dependencies to GitHub Dependency Graph'
+        # Moved out of this workflow: a caller that passes a read-only token
+        # cannot call it while it requests contents: write. It stays declared
+        # for compatibility and has no effect; call dependency-submission.yml
+        # with contents: write instead.
+        description: 'Deprecated, no effect; call dependency-submission.yml instead'
         type: boolean
         required: false
         default: false
@@ -285,7 +289,11 @@ on:
 
       # Summary
       enable-summary:
-        description: 'Post a status summary comment on PRs'
+        # Moved out of this workflow: it requests pull-requests: write, which
+        # a read-only caller cannot call. It stays declared for compatibility
+        # and has no effect; call summary.yml instead. Pass details of the
+        # report-worthy jobs in that workflow's JSON inputs.
+        description: 'Deprecated, no effect; call summary.yml instead'
         type: boolean
         required: false
         default: true
@@ -1014,19 +1022,6 @@ jobs:
           github-token: ${{ github.token }}
           upload: ${{ github.event_name == 'push' && 'true' || 'false' }}
 
-  dependency-submission:
-    name: Dependency Submission
-    needs: compile
-    if: ${{ inputs.enable-dependency-submission && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: write
-    runs-on: ${{ inputs.runner }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-      - uses: erlef/rebar3-dependency-submission@c1870bc7ba79a756cb0bc9749256685e612b737c # main
-
   mutate:
     name: Mutation Testing
     needs: compile
@@ -1067,70 +1062,6 @@ jobs:
           diff-base: ${{ inputs.mutate-diff && github.base_ref && format('origin/{0}', github.base_ref) || '' }}
           args: ${{ inputs.mutate-args }}
 
-  summary:
-    name: Summary
-    if: ${{ always() && inputs.enable-summary && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-    needs: [audit, sbom, coverage, mutate, elp-lint, elp-eqwalize]
-    permissions:
-      pull-requests: write
-    runs-on: ${{ inputs.light-runner || inputs.runner }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: Taure/erlang-ci
-          ref: ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
-          sparse-checkout: scripts
-          persist-credentials: false
-      - name: Post summary comment
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
-        env:
-          AUDIT_JSON: ${{ needs.audit.outputs.json }}
-          SBOM_JSON: ${{ needs.sbom.outputs.scan-json }}
-          IGNORED_JSON: ${{ needs.sbom.outputs.ignored-json }}
-          COVERAGE_JSON: ${{ needs.coverage.outputs.json }}
-          MUTATE_JSON: ${{ needs.mutate.outputs.json }}
-          ELP_LINT_JSON: ${{ needs.elp-lint.outputs.json }}
-          ELP_EQWALIZE_JSON: ${{ needs.elp-eqwalize.outputs.json }}
-        with:
-          script: |
-            const { renderSummary } = require('./scripts/ci-summary');
-            const body = renderSummary({
-              audit: process.env.AUDIT_JSON,
-              sbom: process.env.SBOM_JSON,
-              ignored: process.env.IGNORED_JSON,
-              coverage: process.env.COVERAGE_JSON,
-              mutate: process.env.MUTATE_JSON,
-              elpLint: process.env.ELP_LINT_JSON,
-              elpEqwalize: process.env.ELP_EQWALIZE_JSON,
-            });
-            if (!body) return;
-
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-
-            const existing = comments.find(c =>
-              c.body && c.body.includes('<!-- erlang-ci-summary -->')
-            );
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body,
-              });
-            }
-
   # The one check a caller's ruleset should require (`ci / CI OK`). Job names
   # change with the OTP matrix and skipped jobs never report, so neither works
   # as a required check on its own. A skipped job passes here; a failed or
@@ -1154,7 +1085,6 @@ jobs:
       - ct
       - coverage
       - sbom
-      - dependency-submission
       - mutate
     runs-on: ${{ inputs.light-runner || inputs.runner }}
     timeout-minutes: 5
