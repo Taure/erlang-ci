@@ -1,0 +1,114 @@
+name: CI summary
+
+# Posts the PR summary comment from the JSON reports of the ci.yml jobs.
+# Kept apart from ci.yml because this job requests pull-requests: write,
+# and GitHub rejects the whole call to a reusable workflow whose jobs
+# request a permission the caller did not grant, even when the job is
+# disabled. Call this from a workflow that grants contents: read and
+# pull-requests: write, and pass each job's JSON output in the matching
+# input.
+#
+# No top-level `permissions`: a top-level read would cap the job's write
+# request and make the call fail at startup for a write-granting caller.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'Runner label for the job'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+      audit-json:
+        type: string
+        required: false
+        default: ''
+      sbom-json:
+        type: string
+        required: false
+        default: ''
+      ignored-json:
+        type: string
+        required: false
+        default: ''
+      coverage-json:
+        type: string
+        required: false
+        default: ''
+      mutate-json:
+        type: string
+        required: false
+        default: ''
+      elp-lint-json:
+        type: string
+        required: false
+        default: ''
+      elp-eqwalize-json:
+        type: string
+        required: false
+        default: ''
+
+jobs:
+  summary:
+    name: Summary
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    permissions:
+      contents: read
+      pull-requests: write
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          repository: Taure/erlang-ci
+          ref: ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
+          sparse-checkout: scripts
+          persist-credentials: false
+      - name: Post summary comment
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          AUDIT_JSON: ${{ inputs.audit-json }}
+          SBOM_JSON: ${{ inputs.sbom-json }}
+          IGNORED_JSON: ${{ inputs.ignored-json }}
+          COVERAGE_JSON: ${{ inputs.coverage-json }}
+          MUTATE_JSON: ${{ inputs.mutate-json }}
+          ELP_LINT_JSON: ${{ inputs.elp-lint-json }}
+          ELP_EQWALIZE_JSON: ${{ inputs.elp-eqwalize-json }}
+        with:
+          script: |
+            const { renderSummary } = require('./scripts/ci-summary');
+            const body = renderSummary({
+              audit: process.env.AUDIT_JSON,
+              sbom: process.env.SBOM_JSON,
+              ignored: process.env.IGNORED_JSON,
+              coverage: process.env.COVERAGE_JSON,
+              mutate: process.env.MUTATE_JSON,
+              elpLint: process.env.ELP_LINT_JSON,
+              elpEqwalize: process.env.ELP_EQWALIZE_JSON,
+            });
+            if (!body) return;
+
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const existing = comments.find(c =>
+              c.body && c.body.includes('<!-- erlang-ci-summary -->')
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

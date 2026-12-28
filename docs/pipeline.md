@@ -19,7 +19,6 @@ compile ──────────► ├─ eunit ────────�
                     ├─ coverage ────────────────┤
                     ├─ sbom ────────────────────┤
                     ├─ mutate ──────────────────┤
-                    ├─ dependency-submission ───┤
                     └───────────────────────────┘
 ```
 
@@ -155,13 +154,48 @@ The job reads the title from the API when it runs, not from the event, so after 
 | SBOM | off | `enable-sbom` | `rebar3_sbom` plugin |
 | SBOM vulnerability scan | off | `enable-sbom-scan` | `rebar3_sbom` plugin + `enable-sbom` |
 | Mutation Testing | off | `enable-mutate` | `rebar3_mutate` plugin |
-| Dependency Submission | off | `enable-dependency-submission` | - (self-contained) |
+| Dependency Submission | off | separate `dependency-submission.yml` | - (self-contained) |
 
 ## PR summary comment
 
-When `enable-summary` is enabled and any reporting feature is active (`enable-coverage`, `enable-audit`, or `enable-sbom-scan`), a single unified comment is posted on PRs with all results. The comment is updated on re-runs (never duplicated).
+When any reporting feature is active (`enable-coverage`, `enable-audit`, `enable-sbom-scan`, `enable-mutate` or the ELP jobs), `summary.yml` posts a single unified comment on PRs with all results. The comment is updated on re-runs (never duplicated).
 
-Requires `pull-requests: write` permission on the caller's `ci` job.
+It is a separate workflow because it needs `pull-requests: write`, and GitHub rejects a call to `ci.yml` from a read-only caller if any of its jobs requests a write permission, even a disabled one. `ci.yml` exposes each report as an output; pass them on:
+
+```yaml
+jobs:
+  ci:
+    uses: Taure/erlang-ci/.github/workflows/ci.yml@<version>
+    permissions:
+      contents: read
+    with:
+      enable-coverage: true
+      enable-audit: true
+
+  summary:
+    needs: ci
+    if: always() && github.event_name == 'pull_request'
+    uses: Taure/erlang-ci/.github/workflows/summary.yml@<version>
+    permissions:
+      contents: read
+      pull-requests: write
+    with:
+      audit-json: ${{ needs.ci.outputs.audit-json }}
+      sbom-json: ${{ needs.ci.outputs.sbom-json }}
+      ignored-json: ${{ needs.ci.outputs.ignored-json }}
+      coverage-json: ${{ needs.ci.outputs.coverage-json }}
+      mutate-json: ${{ needs.ci.outputs.mutate-json }}
+      elp-lint-json: ${{ needs.ci.outputs.elp-lint-json }}
+      elp-eqwalize-json: ${{ needs.ci.outputs.elp-eqwalize-json }}
+
+  dependency-submission:
+    if: github.event_name == 'push'
+    uses: Taure/erlang-ci/.github/workflows/dependency-submission.yml@<version>
+    permissions:
+      contents: write
+```
+
+`enable-summary` and `enable-dependency-submission` are still accepted by `ci.yml` but have no effect.
 
 ### Coverage (`enable-coverage`)
 

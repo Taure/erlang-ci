@@ -1,0 +1,32 @@
+name: Dependency submission
+
+# Submits rebar.lock to the GitHub dependency graph. Kept apart from ci.yml
+# because this job requests contents: write, and GitHub rejects the whole
+# call to a reusable workflow whose jobs request a permission the caller
+# did not grant, even when the job is disabled. Call this from a trusted
+# workflow (for example on push to main) with contents: write.
+#
+# No top-level `permissions`: a top-level read would cap the job's write
+# request and make the call fail at startup for a write-granting caller.
+# The job below is the only place a permission is requested.
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        description: 'Runner label for the job'
+        type: string
+        required: false
+        default: 'ubuntu-24.04'
+
+jobs:
+  dependency-submission:
+    name: Dependency Submission
+    permissions:
+      contents: write
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+      - uses: erlef/rebar3-dependency-submission@c1870bc7ba79a756cb0bc9749256685e612b737c # main

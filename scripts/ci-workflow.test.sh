@@ -292,8 +292,8 @@ own = [use for use in uses if use.lower().startswith("taure/erlang-ci")]
 fetched = [s.get("with", {}) for s in steps if str(s.get("with", {}).get("repository", "")).lower() == "taure/erlang-ci"]
 versions = {use.split("@", 1)[1] if "@" in use else "" for use in own} | {str(w.get("ref", "")) for w in fetched}
 check("ci.yml uses erlang-ci actions and checks out erlang-ci", bool(own) and bool(fetched))
-check("every erlang-ci reference is pinned to a release tag", all(re.fullmatch(r"v\d+\.\d+\.\d+", v) for v in versions))
-check("every erlang-ci reference is pinned to the same release", len(versions) == 1)
+check("every erlang-ci reference is pinned to a full commit SHA", all(re.fullmatch(r"[0-9a-f]{40}", v) for v in versions))
+check("every erlang-ci reference is pinned to the same commit", len(versions) == 1)
 light = {"changes", "prepare-checks", "suppression-guard", "summary", "ci-ok"}
 check("light-runner defaults to empty", inputs["light-runner"]["default"] == "")
 for name, job in sorted(jobs.items()):
@@ -305,6 +305,34 @@ for name, job in sorted(jobs.items()):
         check("%s installs no OTP" % name, not installs_otp)
     else:
         check("%s runs on runner" % name, job["runs-on"] == "${{ inputs.runner }}")
+workflow_permissions = yaml.safe_load(open(sys.argv[1])).get("permissions") or {}
+check("ci.yml itself requests only contents: read", workflow_permissions == {"contents": "read"})
+write_jobs = [
+    name for name, job in sorted(jobs.items())
+    if any(str(level) == "write" for level in (job.get("permissions") or {}).values())
+]
+check("no ci.yml job requests a write permission (write jobs live in dependency-submission.yml and summary.yml)", write_jobs == [])
+check("dependency-submission.yml and summary.yml exist", all(os.path.exists(os.path.join(os.path.dirname(sys.argv[1]), f)) for f in ("dependency-submission.yml", "summary.yml")))
+for wf, want in [
+    ("dependency-submission.yml", {"contents": "write"}),
+    ("summary.yml", {"contents": "read", "pull-requests": "write"}),
+]:
+    doc = yaml.safe_load(open(os.path.join(os.path.dirname(sys.argv[1]), wf)))
+    jobs = doc["jobs"]
+    check("%s sets no top-level permissions that downgrade a write caller" % wf, "permissions" not in doc)
+    check("%s single job requests its write scope" % wf, len(jobs) == 1 and list(jobs.values())[0].get("permissions") == want)
+
+ci_doc = yaml.safe_load(open(sys.argv[1]))
+ci_jobs = ci_doc["jobs"]
+ci_outputs = (ci_doc.get("on", ci_doc.get(True)) or {})["workflow_call"].get("outputs") or {}
+summary_doc = yaml.safe_load(open(os.path.join(os.path.dirname(sys.argv[1]), "summary.yml")))
+summary_inputs = (summary_doc.get("on", summary_doc.get(True)) or {})["workflow_call"]["inputs"]
+for name in sorted(i for i in summary_inputs if i.endswith("-json")):
+    out = ci_outputs.get(name) or {}
+    m = re.fullmatch(r"\$\{\{ jobs\.([\w-]+)\.outputs\.([\w-]+) \}\}", str(out.get("value", "")))
+    check("ci.yml exposes %s for summary.yml from a real job output" % name,
+          bool(m) and m.group(2) in (ci_jobs.get(m.group(1), {}).get("outputs") or {}))
+
 print("\n%d passed, %d failed" % (passed, failed))
 sys.exit(1 if failed else 0)
 PY

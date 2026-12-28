@@ -94,7 +94,7 @@ jobs:
 | `enable-ex-doc` | `false` | `rebar3 ex_doc`; its warnings fail the job (`ex-doc-warnings-as-errors`) |
 | `enable-doctest` | `true` | Run the examples in the docs with `rebar3 proctor doctest` (OTP 29) |
 | `enable-semver-check` | `false` | Fail a PR whose title plans a smaller bump than its API change |
-| `enable-dependency-submission` | `false` | Feed `rebar.lock` to the GitHub dependency graph |
+| `enable-dependency-submission` | `false` | Deprecated, no effect in `ci.yml`; call `dependency-submission.yml` with `contents: write` |
 | `eunit-shards`, `ct-shards` | `1` | Split tests across parallel jobs with proctor |
 | `runner` | `ubuntu-24.04` | Runner label for every job |
 | `light-runner` | `runner` | Runner label for the jobs that install no OTP |

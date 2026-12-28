@@ -5,6 +5,23 @@ permissions:
 
 on:
   workflow_call:
+    # The jobs' JSON reports, for summary.yml: pass each to its input of the
+    # same name to post the PR summary comment.
+    outputs:
+      audit-json:
+        value: ${{ jobs.audit.outputs.json }}
+      sbom-json:
+        value: ${{ jobs.sbom.outputs.scan-json }}
+      ignored-json:
+        value: ${{ jobs.sbom.outputs.ignored-json }}
+      coverage-json:
+        value: ${{ jobs.coverage.outputs.json }}
+      mutate-json:
+        value: ${{ jobs.mutate.outputs.json }}
+      elp-lint-json:
+        value: ${{ jobs.elp-lint.outputs.json }}
+      elp-eqwalize-json:
+        value: ${{ jobs.elp-eqwalize.outputs.json }}
     secrets:
       ssh-key:
         description: 'SSH private key for accessing private dependencies'
@@ -48,7 +65,7 @@ on:
         default: 'ubuntu-24.04'
       light-runner:
         # The jobs that install no OTP and run for seconds: Detect changes,
-        # Prepare checks, No New Suppressions, Summary and CI OK. On a few
+        # Prepare checks, No New Suppressions and CI OK. On a few
         # self-hosted slots they otherwise each hold a full build slot.
         description: 'Runner label for the jobs that only run git, bash or a script. Empty uses runner.'
         type: string
@@ -191,7 +208,11 @@ on:
         required: false
         default: false
       enable-dependency-submission:
-        description: 'Submit dependencies to GitHub Dependency Graph'
+        # Moved out of this workflow: a caller that passes a read-only token
+        # cannot call it while it requests contents: write. It stays declared
+        # for compatibility and has no effect; call dependency-submission.yml
+        # with contents: write instead.
+        description: 'Deprecated, no effect; call dependency-submission.yml instead'
         type: boolean
         required: false
         default: false
@@ -285,7 +306,11 @@ on:
 
       # Summary
       enable-summary:
-        description: 'Post a status summary comment on PRs'
+        # Moved out of this workflow: it requests pull-requests: write, which
+        # a read-only caller cannot call. It stays declared for compatibility
+        # and has no effect; call summary.yml instead. Pass details of the
+        # report-worthy jobs in that workflow's JSON inputs.
+        description: 'Deprecated, no effect; call summary.yml instead'
         type: boolean
         required: false
         default: true
@@ -349,7 +374,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           repository: Taure/erlang-ci
-          ref: v2.16.1
+          ref: ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
           path: .erlang-ci
           sparse-checkout: scripts
           persist-credentials: false
@@ -384,7 +409,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: setup
         with:
           otp-version: ${{ inputs.otp-version }}
@@ -459,7 +484,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -488,7 +513,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -584,14 +609,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/dialyzer@v2.16.1
+      - uses: Taure/erlang-ci/dialyzer@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
 
@@ -608,14 +633,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.16.1
+      - uses: Taure/erlang-ci/elp@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -640,14 +665,14 @@ jobs:
           # falsy in a GitHub expression, so the unquoted form left the clone
           # shallow and `base...HEAD` failed with "no merge base".
           fetch-depth: ${{ inputs.elp-eqwalize-scope == 'diff' && '0' || '1' }}
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/elp@v2.16.1
+      - uses: Taure/erlang-ci/elp@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: elp
         with:
           version: ${{ inputs.elp-version }}
@@ -669,7 +694,7 @@ jobs:
           # exists. A separate `git fetch` here has no credentials left and
           # fails on a private repository.
           fetch-depth: 0
-      - uses: Taure/erlang-ci/suppressions@v2.16.1
+      - uses: Taure/erlang-ci/suppressions@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           base-ref: origin/${{ github.base_ref }}
 
@@ -693,7 +718,7 @@ jobs:
           # The base is the latest vX.Y.Z tag, and only a full-history
           # checkout fetches tags.
           fetch-depth: 0
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -781,14 +806,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/audit@v2.16.1
+      - uses: Taure/erlang-ci/audit@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: audit
         with:
           level: ${{ inputs.audit-level }}
@@ -818,7 +843,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -870,7 +895,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ matrix.otp }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -921,7 +946,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -1000,32 +1025,19 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
           version-file: ${{ inputs.version-file }}
           version-type: ${{ inputs.version-type }}
           ssh-key: ${{ secrets.ssh-key }}
-      - uses: Taure/erlang-ci/sbom@v2.16.1
+      - uses: Taure/erlang-ci/sbom@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: sbom
         with:
           scan: ${{ inputs.enable-sbom-scan && 'true' || 'false' }}
           github-token: ${{ github.token }}
           upload: ${{ github.event_name == 'push' && 'true' || 'false' }}
-
-  dependency-submission:
-    name: Dependency Submission
-    needs: compile
-    if: ${{ inputs.enable-dependency-submission && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-    permissions:
-      contents: write
-    runs-on: ${{ inputs.runner }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          persist-credentials: false
-      - uses: erlef/rebar3-dependency-submission@c1870bc7ba79a756cb0bc9749256685e612b737c # main
 
   mutate:
     name: Mutation Testing
@@ -1041,7 +1053,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: Taure/erlang-ci@v2.16.1
+      - uses: Taure/erlang-ci@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         with:
           otp-version: ${{ inputs.otp-version }}
           rebar3-version: ${{ inputs.rebar3-version }}
@@ -1058,7 +1070,7 @@ jobs:
         env:
           PRE_TEST_COMMAND: ${{ inputs.pre-test-command }}
         run: eval "$PRE_TEST_COMMAND"
-      - uses: Taure/erlang-ci/mutate@v2.16.1
+      - uses: Taure/erlang-ci/mutate@ea47b6152a921b11ae975123e825c8854028f916 # v2.16.1
         id: mutate
         with:
           min-score: ${{ inputs.mutate-min-score }}
@@ -1066,70 +1078,6 @@ jobs:
           diff: ${{ inputs.mutate-diff && 'true' || 'false' }}
           diff-base: ${{ inputs.mutate-diff && github.base_ref && format('origin/{0}', github.base_ref) || '' }}
           args: ${{ inputs.mutate-args }}
-
-  summary:
-    name: Summary
-    if: ${{ always() && inputs.enable-summary && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
-    needs: [audit, sbom, coverage, mutate, elp-lint, elp-eqwalize]
-    permissions:
-      pull-requests: write
-    runs-on: ${{ inputs.light-runner || inputs.runner }}
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          repository: Taure/erlang-ci
-          ref: v2.16.1
-          sparse-checkout: scripts
-          persist-credentials: false
-      - name: Post summary comment
-        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
-        env:
-          AUDIT_JSON: ${{ needs.audit.outputs.json }}
-          SBOM_JSON: ${{ needs.sbom.outputs.scan-json }}
-          IGNORED_JSON: ${{ needs.sbom.outputs.ignored-json }}
-          COVERAGE_JSON: ${{ needs.coverage.outputs.json }}
-          MUTATE_JSON: ${{ needs.mutate.outputs.json }}
-          ELP_LINT_JSON: ${{ needs.elp-lint.outputs.json }}
-          ELP_EQWALIZE_JSON: ${{ needs.elp-eqwalize.outputs.json }}
-        with:
-          script: |
-            const { renderSummary } = require('./scripts/ci-summary');
-            const body = renderSummary({
-              audit: process.env.AUDIT_JSON,
-              sbom: process.env.SBOM_JSON,
-              ignored: process.env.IGNORED_JSON,
-              coverage: process.env.COVERAGE_JSON,
-              mutate: process.env.MUTATE_JSON,
-              elpLint: process.env.ELP_LINT_JSON,
-              elpEqwalize: process.env.ELP_EQWALIZE_JSON,
-            });
-            if (!body) return;
-
-            const { data: comments } = await github.rest.issues.listComments({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-            });
-
-            const existing = comments.find(c =>
-              c.body && c.body.includes('<!-- erlang-ci-summary -->')
-            );
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-                body,
-              });
-            }
 
   # The one check a caller's ruleset should require (`ci / CI OK`). Job names
   # change with the OTP matrix and skipped jobs never report, so neither works
@@ -1154,7 +1102,6 @@ jobs:
       - ct
       - coverage
       - sbom
-      - dependency-submission
       - mutate
     runs-on: ${{ inputs.light-runner || inputs.runner }}
     timeout-minutes: 5

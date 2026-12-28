@@ -55,7 +55,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | `enable-coverage` | `false` | Coverage via covertool (reported in PR summary) |
 | `enable-sbom` | `false` | Generate CycloneDX SBOM via `rebar3 sbom` |
 | `enable-sbom-scan` | `false` | Scan SBOM for vulnerabilities using Trivy (requires `enable-sbom`) |
-| `enable-dependency-submission` | `false` | Submit deps to GitHub Dependency Graph |
+| `enable-dependency-submission` | `false` | Deprecated, no effect in `ci.yml`: `ci.yml` requests only `contents: read`. Call `dependency-submission.yml` from a trusted workflow with `contents: write` |
 | `enable-mutate` | `false` | Run mutation testing via `rebar3 mutate` |
 | `mutate-min-score` | - | Minimum mutation score (0-100), fail if below |
 | `mutate-test-framework` | `eunit` | Test framework for mutation testing (`eunit` or `ct`) |
@@ -66,7 +66,7 @@ Every input and secret of the reusable `ci.yml` and the setup action.
 | `elp-eqwalize-scope` | `all` | `all` fails on any eqWAlizer error; `diff` fails only on errors in modules the pull request touched |
 | `elp-version` | `2026-08-10` | ELP release tag. The first with an OTP 29 binary; it ships no OTP 26 one, so a project on OTP 26 passes `2026-02-27` |
 | `enable-suppression-guard` | `true` | Fail a PR that adds `eqwalizer:fixme` or `-dialyzer(nowarn_...)` |
-| `enable-summary` | `true` | Post CI summary comment on PRs (coverage, audit, SBOM scan results) |
+| `enable-summary` | `true` | Deprecated, no effect in `ci.yml`: its job needs `pull-requests: write`. Call `summary.yml` from a workflow that grants `pull-requests: write`, passing the jobs' JSON outputs as its inputs |
 
 ### Custom setup
 
